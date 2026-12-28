@@ -1,0 +1,33 @@
+# Finding Template
+
+Copy this block for every finding. Keep every field — write "None" only when a field truly does not apply.
+
+```markdown
+### A07-001 — <short, specific finding title>
+
+- **Audit category:** 07 — Technical SEO
+- **Affected page / URL:** https://example.com/path (affected on: all pages | listed URLs)
+- **File path / line:** `path/to/file.php:123`
+- **Severity:** P1 — High
+- **Confidence:** Confirmed | Assumption | Needs verification
+- **Status:** Open
+- **Problem:** <what is wrong, in 1–3 sentences>
+- **Evidence:** <observed measurement, HTTP status, DOM/HTML excerpt, command output or query result>
+- **Impact:** <user or business impact>
+- **Recommended fix:** <exact, actionable change>
+- **Verification method:** <how to confirm the fix after it ships>
+```
+
+**Status values:** `Open` · `Fix approved` · `Fixed – unverified` · `Verified` · `Reopened` · `Blocked` · `Deferred / Won't fix`
+
+## Summary table row (for Executive summary / roadmap)
+
+| ID | Severity | Title | Affected URL / file | Fix effort |
+|----|----------|-------|---------------------|------------|
+| A07-001 | P1 | <title> | `file.php:123` | Low |
+
+## Fix log block (append after an approved fix pass)
+
+| Finding | Status | Change (file:line) | Verification evidence | Re-audit result |
+|---------|--------|--------------------|-----------------------|-----------------|
+| A07-001 | Verified | `includes/router.php:142` — return 404 when lookup fails | 3 unknown slugs → HTTP 404; `php -l` pass | 07 re-check: 0 soft-404s |

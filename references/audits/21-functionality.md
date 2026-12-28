@@ -1,0 +1,37 @@
+# Audit 21 — Complete Functionality Testing
+
+**Role:** Senior QA engineer
+**Report file:** `audit-reports/21-functionality.md`
+**Read first:** `references/master-rules.md`, `references/finding-template.md`
+
+## Scope
+
+Test every available feature in an **authorized test environment** (test account, staging, or explicitly safe paths).
+
+## Test
+
+- Navigation
+- Forms
+- Search
+- Filters
+- Buttons
+- Dropdowns
+- Registration and login
+- User dashboard
+- Core product tools (e.g. AI generation features)
+- File uploads
+- Downloads
+- Pagination
+- Admin functions
+- Error messages
+
+Test normal, invalid, empty, and boundary inputs.
+
+## Report requirements
+
+For each issue record: reproduction steps, expected result, actual result, severity, environment/account used, and evidence.
+
+## Audit-specific limits
+
+- Do not perform destructive production actions (no real deletes, purchases, emails/SMS blasts, or data wipes without explicit authorization).
+- Read-only on code; state what could not be tested and why.
