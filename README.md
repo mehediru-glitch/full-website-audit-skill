@@ -22,7 +22,13 @@ Every finding is tied to a real URL, file path, line number, or measurement — 
 
 ## Install
 
-Clone the repo into your agent's skills directory. **The folder name must be `full-website-audit`** (it matches `name:` in `SKILL.md`).
+**Recommended — skills CLI** (auto-detects your agent and installs the skill):
+
+```bash
+npx skills add mehediru-glitch/full-website-audit-skill
+```
+
+**Or clone** the repo into your agent's skills directory. **The folder name must be `full-website-audit`** (it matches `name:` in `SKILL.md`).
 
 **OpenCode** (global):
 
