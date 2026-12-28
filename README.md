@@ -7,8 +7,14 @@ A complete website audit-and-fix suite for AI coding agents — UI/UX, branding,
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Agent Skills](https://img.shields.io/badge/Agent%20Skills-compatible-blue.svg)](https://agentskills.io)
 [![Audits](https://img.shields.io/badge/audits-25-orange.svg)](#the-25-audits)
+[![Release](https://img.shields.io/github/v/release/mehediru-glitch/full-website-audit-skill)](https://github.com/mehediru-glitch/full-website-audit-skill/releases)
+[![Stars](https://img.shields.io/github/stars/mehediru-glitch/full-website-audit-skill)](https://github.com/mehediru-glitch/full-website-audit-skill/stargazers)
 
 Every finding is tied to a real URL, file path, line number, or measurement — with severity, business impact, a recommended fix, and a verification method. Audits stay read-only; when you approve specific findings, a separate fix pass edits minimally, verifies each fix, appends a fix log, and re-audits the affected scope. The skill never invents findings, never claims an audit is complete while pages are untested, and never changes code you did not approve.
+
+> ⭐ If this skill saves you time, [star the repo](https://github.com/mehediru-glitch/full-website-audit-skill) — it helps other developers find it.
+
+![Sample Audit 07 — Technical SEO report with findings and fix log](docs/sample-report.png)
 
 ---
 

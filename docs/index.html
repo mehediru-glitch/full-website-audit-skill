@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Full Website Audit Skill — 25 evidence-based audits for AI coding agents</title>
+<meta name="description" content="One Agent Skill, 25 evidence-based website audits: UI/UX, mobile, accessibility, SEO, AEO/GEO, Core Web Vitals, PHP, MySQL, reliability and competitors. Read-only P0-P3 reports and approval-gated fixes for OpenCode, Claude Code, Cursor and Codex.">
+<style>
+  :root { --ink:#1f2328; --muted:#59636e; --line:#d8dee4; --bg:#f6f8fa; --card:#ffffff; --accent:#1a7f37; --orange:#bc4c00; }
+  * { box-sizing:border-box; }
+  html { scroll-behavior:smooth; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.6 -apple-system,"Segoe UI",Helvetica,Arial,sans-serif; }
+  .wrap { max-width:980px; margin:0 auto; padding:0 24px; }
+  header { padding:56px 0 28px; border-bottom:1px solid var(--line); }
+  .kicker { font:13px ui-monospace,SFMono-Regular,Consolas,monospace; color:var(--accent); margin:0 0 10px; }
+  h1 { font-size:40px; line-height:1.15; letter-spacing:-.02em; margin:0 0 12px; }
+  .lede { font-size:19px; color:var(--muted); max-width:720px; margin:0 0 24px; }
+  .install { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin:0 0 14px; }
+  code, pre { font:14px ui-monospace,SFMono-Regular,Consolas,monospace; }
+  pre { background:#24292f; color:#e6edf3; padding:14px 18px; border-radius:8px; overflow:auto; margin:0; }
+  pre code { color:inherit; }
+  .install pre { flex:1 1 420px; }
+  .btn { display:inline-block; background:var(--ink); color:#fff; text-decoration:none; padding:11px 18px; border-radius:8px; font-weight:600; font-size:14px; }
+  .btn.ghost { background:transparent; color:var(--ink); border:1px solid var(--line); }
+  section { padding:36px 0; border-bottom:1px solid var(--line); }
+  h2 { font-size:22px; margin:0 0 16px; letter-spacing:-.01em; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(260px,1fr)); gap:12px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:8px; padding:14px 16px; }
+  .card h3 { margin:0 0 4px; font-size:15px; }
+  .card p { margin:0; font-size:14px; color:var(--muted); }
+  .card .n { font:12px ui-monospace,Consolas,monospace; color:var(--orange); display:block; margin-bottom:2px; }
+  ol.steps { padding-left:20px; margin:0; }
+  ol.steps li { margin:8px 0; }
+  img.demo { width:100%; height:auto; border:1px solid var(--line); border-radius:10px; display:block; }
+  footer { padding:28px 0 48px; color:var(--muted); font-size:14px; }
+  a { color:#0969da; }
+  @media (max-width:640px) { h1 { font-size:30px; } .lede { font-size:17px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <p class="kicker">Agent Skill · SKILL.md + references · MIT</p>
+    <h1>Full Website Audit Skill</h1>
+    <p class="lede">25 evidence-based website audits for AI coding agents. Read-only reports tied to real URLs, file paths, lines and measurements — then approval-gated fixes that are verified and re-audited.</p>
+    <div class="install">
+      <pre><code>npx skills add mehediru-glitch/full-website-audit-skill</code></pre>
+      <a class="btn" href="https://github.com/mehediru-glitch/full-website-audit-skill">View on GitHub</a>
+    </div>
+    <p style="margin:0;font-size:14px;color:var(--muted)">Works with OpenCode, Claude Code, Cursor, Codex and any Agent Skills–compatible tool. No dependencies, no scripts.</p>
+  </header>
+
+  <section>
+    <h2>What you get</h2>
+    <div class="grid">
+      <div class="card"><h3>25 disciplines</h3><p>UI/UX to MySQL performance to competitor analysis — one skill instead of 25 prompt packs.</p></div>
+      <div class="card"><h3>Evidence over opinion</h3><p>Every finding cites file:line or a real measurement, graded P0–P3, with impact, fix and verification method.</p></div>
+      <div class="card"><h3>Read-only audits</h3><p>Reports go to <code>audit-reports/</code>. Code is never touched during an audit pass.</p></div>
+      <div class="card"><h3>Approval-gated fixes</h3><p>You pick findings by ID or severity. A separate pass patches minimally, verifies, logs and re-audits.</p></div>
+      <div class="card"><h3>Honest coverage</h3><p>Untested areas and missing access are listed explicitly — never guessed or fabricated.</p></div>
+      <div class="card"><h3>Safe on real projects</h3><p>No secrets in reports, no destructive production tests, external blockers marked Blocked with next step.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>Example report</h2>
+    <img class="demo" src="sample-report.png" alt="Sample audit report: Audit 07 Technical SEO with P1 and P2 findings and a fix log">
+  </section>
+
+  <section>
+    <h2>The 25 audits</h2>
+    <div class="grid">
+      <div class="card"><span class="n">01</span><h3>UI/UX design</h3><p>Hierarchy, layout, typography, spacing, navigation, forms, components.</p></div>
+      <div class="card"><span class="n">02</span><h3>Branding &amp; consistency</h3><p>Logo, palette, type system, icons, imagery, header/footer.</p></div>
+      <div class="card"><span class="n">03</span><h3>Mobile responsiveness</h3><p>9 viewports 320–1920px, overflow, touch targets, forms.</p></div>
+      <div class="card"><span class="n">04</span><h3>Accessibility</h3><p>WCAG 2.2 AA — contrast, keyboard, focus, semantics, ARIA.</p></div>
+      <div class="card"><span class="n">05</span><h3>User journey</h3><p>Landing, discovery, signup, core feature, results, contact, return.</p></div>
+      <div class="card"><span class="n">06</span><h3>Conversion (CRO)</h3><p>CTAs, trust signals, pricing clarity, form friction, social proof.</p></div>
+      <div class="card"><span class="n">07</span><h3>Technical SEO</h3><p>Status codes, crawl/index, canonicals, robots.txt, sitemaps, redirects.</p></div>
+      <div class="card"><span class="n">08</span><h3>On-page SEO</h3><p>Titles, descriptions, headings, intent, alt text, OG/Twitter metadata.</p></div>
+      <div class="card"><span class="n">09</span><h3>Content &amp; E-E-A-T</h3><p>Accuracy, originality, thin/duplicate content, trust, credibility.</p></div>
+      <div class="card"><span class="n">10</span><h3>AI search (AEO/GEO)</h3><p>Entity clarity, direct answers, question coverage, attribution.</p></div>
+      <div class="card"><span class="n">11</span><h3>Search Console</h3><p>Indexing, clicks, CTR, position trends, sitemap errors, CWV report.</p></div>
+      <div class="card"><span class="n">12</span><h3>Internal links &amp; sitemap</h3><p>Link graph, orphans, broken/redirected links, anchors, breadcrumbs.</p></div>
+      <div class="card"><span class="n">13</span><h3>Schema &amp; structured data</h3><p>JSON-LD validation across Organization, Article, Product, FAQ and more.</p></div>
+      <div class="card"><span class="n">14</span><h3>Core Web Vitals</h3><p>LCP, INP, CLS, TTFB, FCP, TBT — field vs lab separated.</p></div>
+      <div class="card"><span class="n">15</span><h3>Website speed</h3><p>Server time, assets, caching, compression, fonts, third parties.</p></div>
+      <div class="card"><span class="n">16</span><h3>PHP code quality</h3><p>Duplication, dead code, warnings, complexity, maintainability.</p></div>
+      <div class="card"><span class="n">17</span><h3>MySQL performance</h3><p>Schema, indexes, slow queries, N+1, pagination, transactions.</p></div>
+      <div class="card"><span class="n">18</span><h3>Backend architecture</h3><p>Routing, controllers, models, services, config, integrations.</p></div>
+      <div class="card"><span class="n">19</span><h3>JavaScript &amp; CSS</h3><p>Duplicate/unused code, specificity, console errors, bundle size.</p></div>
+      <div class="card"><span class="n">20</span><h3>Image &amp; media</h3><p>Sizes, formats, responsive images, lazy loading, alt text, CLS.</p></div>
+      <div class="card"><span class="n">21</span><h3>Functionality testing</h3><p>Forms, auth, uploads, pagination, admin — normal, invalid, boundary.</p></div>
+      <div class="card"><span class="n">22</span><h3>Cross-browser</h3><p>Chrome, Firefox, Edge, Safari, mobile — layout, forms, JS, media.</p></div>
+      <div class="card"><span class="n">23</span><h3>Admin dashboard</h3><p>Usability, CRUD flows, validation, filters, reporting, data accuracy.</p></div>
+      <div class="card"><span class="n">24</span><h3>Errors &amp; reliability</h3><p>Error handling, API timeouts, DB failures, retries, logging, recovery.</p></div>
+      <div class="card"><span class="n">25</span><h3>Competitors &amp; business</h3><p>Positioning, features, pricing, content, trust, USPs vs real competitors.</p></div>
+    </div>
+  </section>
+
+  <section>
+    <h2>How it works</h2>
+    <ol class="steps">
+      <li><b>Audit</b> — one discipline per pass, whole project inspected, evidence captured.</li>
+      <li><b>Report</b> — written to <code>audit-reports/NN-slug.md</code> with P0–P3 findings, coverage and tests not performed.</li>
+      <li><b>Approve</b> — you pick findings by ID, severity or audit scope.</li>
+      <li><b>Fix</b> — smallest change per finding; external blockers marked Blocked, not attempted.</li>
+      <li><b>Verify &amp; re-audit</b> — verification method + project lint/tests, fix log updated, affected scope re-checked.</li>
+    </ol>
+  </section>
+
+  <footer>
+    <p><a href="https://github.com/mehediru-glitch/full-website-audit-skill">GitHub repository</a> · <a href="https://github.com/mehediru-glitch/full-website-audit-skill/blob/main/SKILL.md">SKILL.md</a> · <a href="https://github.com/mehediru-glitch/full-website-audit-skill/blob/main/examples/sample-report.md">Full sample report</a> · MIT License</p>
+    <p>This suite is not a penetration test or security audit. Recommendations describe best practice; no tool can guarantee rankings, conversions or AI citations.</p>
+  </footer>
+</div>
+</body>
+</html>
