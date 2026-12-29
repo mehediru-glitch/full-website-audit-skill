@@ -1,6 +1,10 @@
 ---
 name: full-website-audit
 description: Use when asked to audit, review, diagnose, grade, or fix a website or web app — full-site audit, 25-point audit, website health check, pre-launch audit, or a single discipline such as UI/UX, branding, mobile responsiveness, accessibility, user journey, conversion, technical SEO, on-page SEO, content quality/E-E-A-T, AEO/GEO, Search Console, internal linking, schema, Core Web Vitals, speed, PHP quality, MySQL performance, architecture, JS/CSS, media, functionality, cross-browser, admin, reliability, or competitors. Also use to fix, apply, or verify audit findings and re-audit after fixes.
+license: MIT
+compatibility: Any Agent Skills-compatible coding agent (OpenCode, Claude Code, Cursor, Codex). Markdown-only, no scripts or dependencies. Browser tooling, Search Console exports, and read-only database access are optional per audit; when unavailable the report records the gap.
+metadata:
+  version: "1.1.0"
 ---
 
 # Full Website Audit
@@ -19,13 +23,15 @@ Establish these inputs; ask only for what is missing and cannot be discovered fr
 
 Never fabricate data for a missing input. Record it under **Tests not performed** and state exactly what access or artifact is needed.
 
+**Choosing scope when the user is unsure:** if they just ask "is my site okay?" or "where do I start?", offer the fast start (4 audits, highest impact first): **21** functionality → **07** technical SEO → **03** mobile → **04** accessibility. Mention the full 25-audit suite as the next step. If the user asks for "the audit" on a specific concern (SEO, speed, UX, security-adjacent code quality), pick the matching audit from the routing table instead of the full suite.
+
 ## Running an audit
 
 1. Pick the audit from the routing table below.
-2. Read `references/master-rules.md` and `references/finding-template.md` (required, once per session).
+2. Read `references/master-rules.md`, `references/finding-template.md`, and `references/report-template.md` (required, once per session).
 3. Read the audit reference file for that number.
 4. Inspect the whole project — every relevant page, template and feature, not just the homepage.
-5. Write the report to `audit-reports/NN-slug.md` in the target project (create the folder if missing), using the structure in master-rules.
+5. Copy the report skeleton from `references/report-template.md` into `audit-reports/NN-slug.md` in the target project (create the folder if missing) and fill it in.
 6. Stop. Do not modify code. Fixes happen only in a later, separately approved pass (see **Fix mode**).
 
 Run **one audit per pass** unless the user explicitly asks for the full suite. For a full suite, follow the phase order below and finish with `audit-reports/MASTER-AUDIT-SUMMARY.md`.
@@ -87,7 +93,7 @@ Triggered by requests like "fix A07-001", "apply the P1 fixes", "fix and verify"
 
 ## Report format
 
-- One finding = one entry built from `references/finding-template.md` (ID, category, URL, file:line, problem, evidence, severity, confidence, status, impact, fix, verification).
+- Start from the skeleton in `references/report-template.md`; one finding = one entry built from `references/finding-template.md` (ID, category, URL, file:line, problem, evidence, severity, confidence, status, impact, fix, verification).
 - Severity: **P0** Critical, **P1** High, **P2** Medium, **P3** Low.
 - Full report sections: Executive summary, Scope & coverage, Complete findings, Tests performed, Tests not performed, Prioritized repair roadmap; after an approved fix pass also **Fix log**.
 - Report tree for a full suite:

@@ -16,6 +16,8 @@ Every finding is tied to a real URL, file path, line number, or measurement — 
 
 ![Sample Audit 07 — Technical SEO report with findings and fix log](docs/sample-report.png)
 
+**Contents:** [Why this skill](#why-this-skill) · [Install](#install) · [The 25 audits](#the-25-audits) · [Usage](#usage) · [How it works](#how-it-works) · [Fix mode](#fix-mode-after-approval) · [Ground rules](#ground-rules) · [Scope & limitations](#scope--limitations) · [Contributing](#contributing) · [License](#license)
+
 ---
 
 ## Why this skill
@@ -110,6 +112,8 @@ Do a full 25-audit suite using audit-reports/. Start with phase 1.
 Re-audit accessibility after my fixes and compare against the previous report.
 ```
 
+**Not sure where to start?** Ask *"Is my site okay?"* — the skill offers the **fast start**: audits 21 functionality → 07 technical SEO → 03 mobile → 04 accessibility, highest impact first. Or name a concern ("SEO", "speed", "UX", "accessibility") and it picks the matching audit.
+
 ```
 Fix A07-001 and A07-004 from the report, verify, then re-audit technical SEO.
 ```
@@ -156,7 +160,7 @@ See [examples/sample-report.md](examples/sample-report.md) for the output format
 1. **Scope** — identifies the target repo/URL, authorized access, and whether one audit or the suite is requested.
 2. **Load rules** — reads `references/master-rules.md` and `references/finding-template.md` once per session.
 3. **Run one audit** — reads that audit's file under `references/audits/`, inspects every relevant page/template/feature, uses real browser rendering and measurements when tools are available.
-4. **Report** — writes `audit-reports/NN-slug.md` with the fixed report structure; marks skipped checks under *Tests not performed*.
+4. **Report** — copies the skeleton from `references/report-template.md` into `audit-reports/NN-slug.md`, fills every section, and marks skipped checks under *Tests not performed*.
 5. **Stop** — code stays untouched. Fixes are a separate task you approve after reading the report.
 
 ### Fix mode (after approval)

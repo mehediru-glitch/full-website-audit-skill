@@ -81,7 +81,7 @@ Write every report to `audit-reports/` in the audited project:
 
 ## Report structure
 
-Every audit report contains, in this order:
+Start from the skeleton in `references/report-template.md`. Every audit report contains, in this order:
 
 1. **Executive summary** — scope, headline verdict, finding counts by severity, top 3–5 actions.
 2. **Scope & coverage** — URLs/pages/files inspected, pages discovered but skipped, access used.

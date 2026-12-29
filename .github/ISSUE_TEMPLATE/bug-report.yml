@@ -1,0 +1,39 @@
+name: Bug report
+description: Something in an audit or fix pass behaved wrongly
+labels: ["bug"]
+body:
+  - type: textarea
+    id: prompt
+    attributes:
+      label: Prompt used
+      description: The request or audit number you gave the agent.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+      description: What should have happened (cite the reference file if the skill did not follow it).
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+      description: What happened instead. Paste the relevant output or report excerpt (redact secrets and personal data).
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Agent and version
+      placeholder: e.g. OpenCode 2.x / Claude Code 2.x / Cursor
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I removed secrets, credentials and personal data from this report.
+          required: true

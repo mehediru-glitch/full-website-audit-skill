@@ -1,0 +1,49 @@
+name: Audit improvement
+description: Suggest a checklist item, check, or wording change for an existing audit
+labels: ["enhancement"]
+body:
+  - type: dropdown
+    id: audit
+    attributes:
+      label: Which audit?
+      options:
+        - "01 — UI/UX design"
+        - "02 — Branding & consistency"
+        - "03 — Mobile responsiveness"
+        - "04 — Accessibility"
+        - "05 — User journey"
+        - "06 — Conversion / CRO"
+        - "07 — Technical SEO"
+        - "08 — On-page SEO"
+        - "09 — Content & E-E-A-T"
+        - "10 — AI search (AEO/GEO)"
+        - "11 — Search Console"
+        - "12 — Internal linking & sitemap"
+        - "13 — Schema & structured data"
+        - "14 — Core Web Vitals"
+        - "15 — Website speed"
+        - "16 — PHP code quality"
+        - "17 — MySQL performance"
+        - "18 — Backend architecture"
+        - "19 — JavaScript & CSS"
+        - "20 — Image & media"
+        - "21 — Functionality testing"
+        - "22 — Cross-browser"
+        - "23 — Admin dashboard"
+        - "24 — Reliability"
+        - "25 — Competitors & business"
+        - "Core skill / workflow (SKILL.md, master-rules, templates)"
+    validations:
+      required: true
+  - type: textarea
+    id: suggestion
+    attributes:
+      label: Suggestion
+      description: What should be added or changed, and why it improves evidence quality or usability.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Example or source (optional)
+      description: A real example the check would catch, or an authoritative source. Do not include secrets or private data.
