@@ -56,7 +56,7 @@ git clone https://github.com/mehediru-glitch/full-website-audit-skill.git ~/.cla
 git clone https://github.com/mehediru-glitch/full-website-audit-skill.git .agents/skills/full-website-audit
 ```
 
-Or download the ZIP and copy the folder to `<skills-dir>/full-website-audit`. No dependencies, no build step, no scripts.
+Or download the ZIP and copy the folder to `<skills-dir>/full-website-audit`. No build step and no npm dependencies. Optional evidence scripts ship in `scripts/` and need Node.js 20+; without Node the skill still works from the Markdown instructions alone.
 
 ## The 25 audits
 
@@ -159,7 +159,7 @@ See [examples/sample-report.md](examples/sample-report.md) for the output format
 
 1. **Scope** — identifies the target repo/URL, authorized access, and whether one audit or the suite is requested.
 2. **Load rules** — reads `references/master-rules.md` and `references/finding-template.md` once per session.
-3. **Run one audit** — reads that audit's file under `references/audits/`, inspects every relevant page/template/feature, uses real browser rendering and measurements when tools are available.
+3. **Run one audit** — reads that audit's file under `references/audits/`, inspects sampled pages/templates/features, uses real browser rendering and measurements when tools are available, and can run the optional Node.js evidence scripts (`scripts/crawl.mjs`, `soft404.mjs`, `validate-report.mjs`, `diff-reports.mjs`) into the report folder's `evidence/` folder.
 4. **Report** — copies the skeleton from `references/report-template.md` into `audit-reports/NN-slug.md`, fills every section, and marks skipped checks under *Tests not performed*.
 5. **Stop** — code stays untouched. Fixes are a separate task you approve after reading the report.
 

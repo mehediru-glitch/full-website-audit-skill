@@ -4,6 +4,16 @@
 **Report file:** `08-on-page-seo.md` in the report folder (default `audit-reports/`)
 **Read first:** `references/master-rules.md`, `references/finding-template.md`
 
+## Run first (optional script, Node.js 20+)
+
+```
+node scripts/crawl.mjs <url> --out <report folder>/evidence
+```
+
+If audit 07 or 12 already ran `crawl.mjs`, reuse `evidence/crawl.json` instead of crawling again. It records each page's title, description, canonical, meta robots, headings h1–h6, hreflang, `lang`, Open Graph tags and images without `alt`.
+
+**Fallback without Node:** fetch each sampled page's HTML and read the head/title/heading tags directly; record the missing script under **Tests not performed**.
+
 ## Scope
 
 Indexable website pages sampled per the **Sampling** rule in `references/master-rules.md` (report each sampled page).

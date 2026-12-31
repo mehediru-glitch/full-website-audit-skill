@@ -4,6 +4,16 @@
 **Report file:** `13-schema.md` in the report folder (default `audit-reports/`)
 **Read first:** `references/master-rules.md`, `references/finding-template.md`
 
+## Run first (optional script, Node.js 20+)
+
+```
+node scripts/crawl.mjs <url> --out <report folder>/evidence
+```
+
+Reuse `evidence/crawl.json` when 07 or 12 already ran it. Each page's `html.jsonLdErrors` lists invalid JSON-LD blocks (R13-JSONLD-PARSE). Validate field rules and visible-content support manually on the parsed JSON-LD.
+
+**Fallback without Node:** copy each `<script type="application/ld+json">` block into a JSON parser and record parse errors yourself; record the missing script under **Tests not performed**.
+
 ## Scope
 
 All JSON-LD and other structured-data markup across the site's public pages.

@@ -2,7 +2,7 @@
 name: full-website-audit
 description: Use when asked to audit, review, diagnose, grade, or fix a website or web app — full-site audit, 25-point audit, website health check, pre-launch audit, or a single discipline such as UI/UX, branding, mobile responsiveness, accessibility, user journey, conversion, technical SEO, on-page SEO, content quality/E-E-A-T, AEO/GEO, Search Console, internal linking, schema, Core Web Vitals, speed, PHP quality, MySQL performance, architecture, JS/CSS, media, functionality, cross-browser, admin, reliability, or competitors. Also use to fix, apply, or verify audit findings and re-audit after fixes.
 license: MIT
-compatibility: Any Agent Skills-compatible coding agent (OpenCode, Claude Code, Cursor, Codex). Markdown-only, no scripts or dependencies. Browser tooling, Search Console exports, and read-only database access are optional per audit; when unavailable the report records the gap.
+compatibility: Any Agent Skills-compatible coding agent (OpenCode, Claude Code, Cursor, Codex). Optional helper scripts need Node.js 20+ (ESM, zero npm dependencies) and work on Windows, macOS and Linux; the skill works from Markdown alone when Node is missing. Browser tooling, Search Console exports, and read-only database access are optional per audit; when unavailable the report records the gap.
 metadata:
   version: "1.1.0"
 ---
@@ -43,6 +43,17 @@ Never fabricate data for a missing input. Record it under **Tests not performed*
 6. Stop. Do not modify code outside the report folder. Fixes happen only in a later, separately approved pass (see **Fix mode**).
 
 Run **one audit per pass** unless the user explicitly asks for the full suite. For a full suite, follow the phase order below, keep `state.json` in the report folder, and finish with `MASTER-AUDIT-SUMMARY.md`.
+
+## Scripted evidence (optional, Node.js 20+)
+
+Helpers live in `scripts/` (relative to this skill folder) and write JSON evidence into `<report folder>/evidence/`. Run from the audited project, passing the skill's script path:
+
+- `node scripts/crawl.mjs <url> --out <report folder>/evidence` — status codes, redirect chains, titles/descriptions/canonicals/robots, headings, lang/hreflang, internal links, click depth, images without `alt`, JSON-LD parse errors, Open Graph, headers, TTFB, robots.txt, sitemaps and orphan comparison (JavaScript is not executed).
+- `node scripts/soft404.mjs <url> --out <report folder>/evidence` — probes missing URLs per path pattern (reuses `crawl.json` when present).
+- `node scripts/validate-report.mjs <report.md>` — validates sections, fields, counts, IDs, statuses and likely secrets.
+- `node scripts/diff-reports.mjs <old.json> <new.json>` — new / no longer found / unchanged / regressed findings by fingerprint.
+
+Each script supports `--help`, prints clear errors and uses exit codes 0 (pass), 1 (problems found), 2 (could not run). Output is deterministic apart from time fields. **If Node is missing or a script cannot run, do the check manually from the audit reference and record it under Tests not performed; the skill still works from Markdown alone.** Cite the evidence file path in the finding's **Evidence** field.
 
 ## Audit routing table
 
@@ -109,6 +120,7 @@ Triggered by requests like "fix A07-001", "apply the P1 fixes", "fix and verify"
 - Severity: **P0** Critical, **P1** High, **P2** Medium, **P3** Low.
 - Full report sections: Executive summary, Scope & coverage, Complete findings, Tests performed, Tests not performed, Prioritized repair roadmap; after an approved fix pass also **Fix log**.
 - All reports live in the report folder (default `audit-reports/`) — the file name is the **Report file** column above. A full suite also writes `MASTER-AUDIT-SUMMARY.md` in the report folder and keeps `state.json` there.
+- Script evidence goes to `<report folder>/evidence/`; findings JSON (`<report folder>/NN-slug.json`) follows `references/finding.schema.json`; permanent rule IDs are listed in `references/rule-ids.md`.
 
 ## When NOT to use
 

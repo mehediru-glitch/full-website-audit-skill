@@ -33,7 +33,7 @@ This sample covers 42 discoverable public URLs on https://example.com plus the l
 
 ## Scope & coverage
 
-- **Pages / URLs inspected:** 42 URLs (sitemap, internal links, `robots.txt`, `sitemap.xml`).
+- **Pages / URLs inspected:** checked 42 of 42 URLs (sitemap + internal links, `robots.txt`, `sitemap.xml`).
 - **Templates / files inspected:** 6 templates, including `includes/router.php`, `templates/pricing.php`, `.htaccess`, `routes.php`, `public/robots.txt`, `sitemap.xml`.
 - **Access used:** HTTP requests only (no Search Console or analytics access).
 - **Known gaps:** 3 URLs behind login (not public); JavaScript-rendered content on `/app/*` not rendered.

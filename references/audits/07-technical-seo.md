@@ -4,6 +4,19 @@
 **Report file:** `07-technical-seo.md` in the report folder (default `audit-reports/`)
 **Read first:** `references/master-rules.md`, `references/finding-template.md`
 
+## Run first (optional script, Node.js 20+)
+
+From the skill folder (or prefix the skill path):
+
+```
+node scripts/crawl.mjs <url> --out <report folder>/evidence
+node scripts/soft404.mjs <url> --out <report folder>/evidence
+```
+
+Read `evidence/crawl.json` (statuses, redirect chains, canonical, meta robots, X-Robots-Tag, robots.txt, sitemaps, orphan comparison, JSON-LD parse errors) and `evidence/soft404.json` (R07-SOFT404 probes). Cite the evidence file in each finding. Check a script's `--help` first if options are unclear.
+
+**Fallback without Node:** fetch status codes, redirect chains and headers with your HTTP tool; read `robots.txt` and the sitemap manually; request 2 random missing URLs per path pattern; inspect rendered HTML source. Record the missing script under **Tests not performed**.
+
 ## Scope
 
 Inspect sampled public URLs (per the **Sampling** and **Safe crawling** rules in `references/master-rules.md`) — sitemap, internal links, server routes, and rendered pages — plus robots.txt, sitemaps, and redirect chains discovered there.

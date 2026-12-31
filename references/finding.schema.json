@@ -1,0 +1,77 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/mehediru-glitch/full-website-audit-skill/references/finding.schema.json",
+  "title": "Full Website Audit finding",
+  "description": "One finding object. Audit report JSON files (audit-reports/NN-slug.json) contain { audit, checkedUrls, checkedFiles, findings: Finding[] }.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "audit",
+    "ruleId",
+    "fingerprint",
+    "title",
+    "severity",
+    "confidence",
+    "status",
+    "affected",
+    "problem",
+    "evidence",
+    "impact",
+    "fix",
+    "verification"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^A[0-9]{2}-[0-9]{3}$",
+      "description": "Finding ID: audit number + sequential counter (never reused)"
+    },
+    "audit": {
+      "type": "string",
+      "pattern": "^[0-9]{2}$",
+      "description": "Audit number, e.g. 07"
+    },
+    "ruleId": {
+      "type": "string",
+      "pattern": "^R[0-9]{2}-[A-Z0-9-]+$",
+      "description": "Permanent rule ID from references/rule-ids.md, e.g. R07-SOFT404"
+    },
+    "fingerprint": {
+      "type": "string",
+      "description": "Permanent rule ID + normalized URL pattern or file path (no line numbers, no finding IDs)",
+      "pattern": "^R[0-9]{2}-[A-Z0-9-]+::.+$"
+    },
+    "title": { "type": "string", "minLength": 3 },
+    "severity": { "enum": ["P0", "P1", "P2", "P3"] },
+    "confidence": { "enum": ["Confirmed", "Assumption", "Needs verification"] },
+    "status": {
+      "enum": [
+        "Open",
+        "Fix approved",
+        "Fixed – unverified",
+        "Verified",
+        "Reopened",
+        "Blocked",
+        "Deferred / Won't fix"
+      ]
+    },
+    "affected": {
+      "type": "string",
+      "description": "Concrete checked URL(s) / files; template-wide reach is an estimate, e.g. 'confirmed on 3 of 3 sampled URLs; template serves about 12,000'"
+    },
+    "url": { "type": ["string", "null"] },
+    "urlPattern": { "type": ["string", "null"] },
+    "file": { "type": ["string", "null"] },
+    "line": { "type": ["integer", "null"], "minimum": 1 },
+    "problem": { "type": "string", "minLength": 1 },
+    "evidence": { "type": "string", "minLength": 1 },
+    "evidenceFile": { "type": ["string", "null"], "description": "Path to saved evidence JSON inside the report folder" },
+    "impact": { "type": "string", "minLength": 1 },
+    "fix": { "type": "string", "minLength": 1 },
+    "verification": { "type": "string", "minLength": 1 },
+    "effort": { "enum": ["Low", "Medium", "High", null] },
+    "automated": { "type": "boolean" },
+    "judgment": { "type": "boolean" }
+  }
+}
