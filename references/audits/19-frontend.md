@@ -4,6 +4,14 @@
 **Report file:** `19-frontend.md` in the report folder (default `audit-reports/`)
 **Read first:** `references/master-rules.md`, `references/finding-template.md`
 
+## Run first (optional script, needs Playwright + installed Chrome/Edge)
+
+```
+node scripts/browser.mjs <url> --out <report folder>/evidence [--tools <tools folder>]
+```
+
+`evidence/browser.json` records per-viewport `consoleErrors`, `pageErrors`, `failedRequests`, `httpErrors` and raw-vs-rendered differences (title/canonical/h1/link count) — useful evidence for broken handlers and client-injected markup. Missing package exits 2 with the exact install command; ask the owner first. **Fallback:** capture console/network errors with your own browser devtools run; state which checks ran and record missing tools under **Tests not performed**.
+
 ## Scope
 
 JavaScript and CSS files used by sampled pages (per the **Sampling** rule in `references/master-rules.md`), plus inline scripts/styles in templates.

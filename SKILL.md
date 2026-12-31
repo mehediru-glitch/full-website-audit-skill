@@ -52,8 +52,13 @@ Helpers live in `scripts/` (relative to this skill folder) and write JSON eviden
 - `node scripts/soft404.mjs <url> --out <report folder>/evidence` — probes missing URLs per path pattern (reuses `crawl.json` when present).
 - `node scripts/validate-report.mjs <report.md>` — validates sections, fields, counts, IDs, statuses and likely secrets.
 - `node scripts/diff-reports.mjs <old.json> <new.json>` — new / no longer found / unchanged / regressed findings by fingerprint.
+- `node scripts/browser.mjs <url> --out <report folder>/evidence [--tools <tools folder>]` — optional Playwright: overflow px + causing element at audit-03 viewports, targets under 24×24 (review), console errors, failed requests, raw vs rendered title/canonical/h1/link count, axe-core when installed, screenshots (may contain private data). Uses crawl.json for page sampling.
+- `node scripts/lighthouse.mjs <url> --out <report folder>/evidence [--tools <tools folder>]` — optional Lighthouse: 3 sequential runs, lab median/min/max for LCP, CLS, TBT, FCP, TTFB, versions/device settings; >20% spread = unstable; never INP; failed runs stay failed.
+- `node scripts/to-html.mjs <report folder> --out <file.html>` — self-contained client HTML report (escaped, no JavaScript needed, no external requests, print/mobile friendly, RTL/Bangla-safe).
 
 Each script supports `--help`, prints clear errors and uses exit codes 0 (pass), 1 (problems found), 2 (could not run). Output is deterministic apart from time fields. **If Node is missing or a script cannot run, do the check manually from the audit reference and record it under Tests not performed; the skill still works from Markdown alone.** Cite the evidence file path in the finding's **Evidence** field.
+
+**Optional tools (browser.mjs / lighthouse.mjs):** Playwright, axe-core and Lighthouse are optional and are never installed by the skill. Detect them in `--tools <folder>` or `FWA_TOOLS_DIR`; use the installed Chrome or Edge (never download a browser). If a package is missing the script prints the exact package name, a size-check command and the install command and exits 2 — **ask the user before installing anything**, and install only into a separate tools folder, never the audited project or this repo. When tools are missing, record the check under Tests not performed; audit 22 may name only browsers that actually ran.
 
 ## Audit routing table
 

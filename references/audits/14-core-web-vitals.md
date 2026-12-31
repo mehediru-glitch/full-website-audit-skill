@@ -4,6 +4,14 @@
 **Report file:** `14-core-web-vitals.md` in the report folder (default `audit-reports/`)
 **Read first:** `references/master-rules.md`, `references/finding-template.md`
 
+## Run first (optional script, needs Lighthouse + installed Chrome/Edge)
+
+```
+node scripts/lighthouse.mjs <url> --out <report folder>/evidence [--tools <tools folder>]
+```
+
+`evidence/lighthouse.json` holds 3 sequential runs (lab data only): median/min/max for LCP, CLS, TBT, FCP and TTFB, versions and device settings; runs differing >20% are marked **unstable**; failed runs stay failed. INP is never reported there — INP needs field data or a scripted interaction. Missing package exits 2 with the install command — ask the owner first; never download a browser. **Fallback:** use your own Lighthouse/Playwright run with the same 3-run median/min/max and stability rule, or record INP/field data as not measured under **Tests not performed**.
+
 ## Scope
 
 Representative templates and important website pages (homepage, primary landing/service pages, content template, app/tool pages) chosen per the **Sampling** rule in `references/master-rules.md`. Measure real pages with available tools (e.g. Lighthouse, Playwright, CrUX/field data if provided).

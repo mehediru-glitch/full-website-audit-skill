@@ -58,9 +58,13 @@ export function sendRedirect(res, location, status = 302) {
   res.end();
 }
 
-export function runNode(args, { cwd = repoRoot, timeoutMs = 90000 } = {}) {
+export function runNode(args, { cwd = repoRoot, timeoutMs = 90000, env = {} } = {}) {
   return new Promise((resolvePromise) => {
-    const child = spawn(process.execPath, args, { cwd, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(process.execPath, args, {
+      cwd,
+      env: { ...process.env, ...env },
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
     let stdout = '';
     let stderr = '';
     const timer = setTimeout(() => child.kill(), timeoutMs);

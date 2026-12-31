@@ -108,7 +108,7 @@ async function startMainSite() {
       return;
     }
     if (pathname === '/slow') {
-      await sleep(1500);
+      await sleep(4000);
       sendHtml(res, '<html><body>slow</body></html>');
       return;
     }
@@ -155,7 +155,7 @@ test('crawl records pages, redirects, robots, sitemaps, parsed HTML and skips un
   const { server, other } = await startMainSite();
   const out = makeTempDir();
   try {
-    const result = await runNode([scriptPath('crawl.mjs'), server.url + '/', '--out', out, '--delay', '0', '--timeout', '1000']);
+    const result = await runNode([scriptPath('crawl.mjs'), server.url + '/', '--out', out, '--delay', '0', '--timeout', '3000']);
     assert.equal(result.code, 1, 'problems found (404/loop/offsite/timeout/JSON-LD) -> exit 1\n' + result.stderr);
     assert.match(result.stdout, /crawl:/);
     const file = join(out, 'crawl.json');
@@ -305,7 +305,7 @@ test('two crawls of the same unchanged site are identical apart from time fields
   const out1 = makeTempDir();
   const out2 = makeTempDir();
   try {
-    const args = [server.url + '/', '--delay', '0', '--timeout', '1000'];
+    const args = [server.url + '/', '--delay', '0', '--timeout', '3000'];
     const r1 = await runNode([scriptPath('crawl.mjs'), ...args, '--out', out1]);
     const r2 = await runNode([scriptPath('crawl.mjs'), ...args, '--out', out2]);
     assert.equal(r1.code, 1, r1.stderr);

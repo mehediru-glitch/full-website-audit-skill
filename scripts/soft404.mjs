@@ -19,6 +19,7 @@ Options:
   --out <folder>            Report folder containing crawl.json when present (default: audit-reports/evidence)
   --delay <ms>              Delay between requests in ms (default: ${DEFAULTS.delayMs}; 0 allowed only for localhost)
   --timeout <ms>            Per-request timeout in ms (default: ${DEFAULTS.timeoutMs})
+  --max-pages <n>           Maximum probe requests this run (optional; extra probes are recorded as skipped)
   --seed <n>                Seed for deterministic missing-URL tokens (default: 1)
   --allow-public-out        Allow --out inside public_html/www/htdocs/public (with owner agreement only)
   --help                    Show this help
@@ -164,7 +165,7 @@ async function discoverPatterns(startUrl, outDir, timeoutMs) {
 
 function parseArgsSoft404(argv) {
   const { positional, options } = parseArgs(argv, {
-    value: ['--out', '--delay', '--timeout', '--seed'],
+    value: ['--out', '--delay', '--timeout', '--seed', '--max-pages'],
     flags: ['--allow-public-out'],
   });
   if (positional.length !== 1) throw new UsageError('Expected exactly one URL');
@@ -182,6 +183,8 @@ function parseArgsSoft404(argv) {
     delayMs: options['--delay'] !== undefined ? parsePositiveInt(options['--delay'], '--delay', { min: 0 }) : DEFAULTS.delayMs,
     timeoutMs: options['--timeout'] !== undefined ? parsePositiveInt(options['--timeout'], '--timeout') : DEFAULTS.timeoutMs,
     seed: options['--seed'] !== undefined ? parsePositiveInt(options['--seed'], '--seed') : 1,
+    maxPages:
+      options['--max-pages'] !== undefined ? parsePositiveInt(options['--max-pages'], '--max-pages') : null,
     maxBytes: DEFAULTS.maxBytes,
     allowPublicOut: !!options['--allow-public-out'],
   };
@@ -237,6 +240,7 @@ async function main() {
   let lastDone = 0;
   let consecutiveErrors = 0;
   let stoppedReason = null;
+  let probesRequested = 0;
 
   outer: for (const pattern of discovered.patterns) {
     const probes = [];
@@ -252,6 +256,7 @@ async function main() {
       let skipReason = null;
       if (unsafeUrlReason(probeUrl)) skipReason = 'unsafe-url';
       else if (!robots.isAllowed(parsedProbe.pathname + parsedProbe.search)) skipReason = 'robots.txt';
+      else if (settings.maxPages !== null && probesRequested >= settings.maxPages) skipReason = 'max-pages';
       if (skipReason) {
         probes.push({
           url: maskUrl(probeUrl),
@@ -264,6 +269,7 @@ async function main() {
         });
         continue;
       }
+      probesRequested++;
       let current = probeUrl;
       let status = null;
       let error = null;
@@ -346,6 +352,7 @@ async function main() {
       delayMs: settings.delayMs,
       timeoutMs: settings.timeoutMs,
       seed: settings.seed,
+      maxPages: settings.maxPages,
       usedCrawlEvidence: discovered.usedCrawlEvidence,
     },
     summary: {

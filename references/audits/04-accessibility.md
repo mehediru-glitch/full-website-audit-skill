@@ -4,6 +4,14 @@
 **Report file:** `04-accessibility.md` in the report folder (default `audit-reports/`)
 **Read first:** `references/master-rules.md`, `references/finding-template.md`
 
+## Run first (optional script, needs Playwright + installed Chrome/Edge)
+
+```
+node scripts/browser.mjs <url> --out <report folder>/evidence [--tools <tools folder>]
+```
+
+When axe-core is installed in the tools folder, `evidence/browser.json` includes `axe.violations` (confirmed automated findings) and `axe.incomplete` (**Needs verification** — never Confirmed). Automated tools cannot prove WCAG conformance; manual checks still apply. No axe-core → axe fields are absent/unavailable (optional). **Fallback manually:** contrast sampling, keyboard walkthrough, focus visibility, labels, dialogs; record missing tools under **Tests not performed**.
+
 ## Scope
 
 Sampled website pages (per the **Sampling** rule in `references/master-rules.md`) and interactive components, measured against **WCAG 2.2 Level AA**.
