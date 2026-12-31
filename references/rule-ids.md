@@ -14,6 +14,10 @@ Rule IDs are permanent identifiers: never renumber or reuse one. New rules are a
 | `R07-SITEMAP-ORPHAN` | 07 Technical SEO / 12 Internal links | Sitemap URL not reached by the crawl (possible orphan when the page limit was hit) | `scripts/crawl.mjs` (evidence) |
 | `R13-JSONLD-PARSE` | 13 Schema | Invalid JSON-LD block that does not parse | `scripts/crawl.mjs` (evidence) |
 
+## Manual / judgment rules
+
+A judgment finding without a scripted rule uses `R<NN>-MANUAL-<SHORT-NAME>` (uppercase, hyphens), e.g. `R07-MANUAL-CANONICAL-MISSING`. The `NN` must match the audit number. Manual IDs are stable for the same check; prefer adding a scripted ID above when a script can detect it.
+
 ## Notes
 
 - `crawl.mjs` records evidence that maps directly to these IDs; the audit module turns the evidence into findings.

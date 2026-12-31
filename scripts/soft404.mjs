@@ -4,9 +4,10 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { DEFAULTS, EXIT, RULE_IDS, VERSION } from './lib/constants.mjs';
 import { UsageError, parseArgs, parsePositiveInt, wantsHelp } from './lib/args.mjs';
-import { assertSafeOutputDir, maskUrl } from './lib/safety.mjs';
+import { assertSafeOutputDir, maskUrl, unsafeUrlReason } from './lib/safety.mjs';
 import { requestOnce, sleep, isHtmlContentType } from './lib/http.mjs';
 import { parseHtml } from './lib/html.mjs';
+import { parseRobots } from './lib/robots.mjs';
 import { utcNow, writeEvidence } from './lib/json.mjs';
 
 const HELP = `soft404.mjs — detect soft-404 responses and homepage redirects for missing URLs
@@ -212,13 +213,23 @@ async function main() {
   }
 
   const origin = start.origin;
-  const startUrl = origin + (start.pathname === '/' && !start.search ? '/' : start.pathname + start.search);
   let discovered;
   try {
     discovered = await discoverPatterns(start.href.replace(/#.*$/, ''), settings.out, settings.timeoutMs);
   } catch (err) {
     process.stderr.write(`soft404: ${err.message}\n`);
     return EXIT.ERROR;
+  }
+
+  let robots;
+  try {
+    const robotsRes = await requestOnce(origin + '/robots.txt', { timeoutMs: settings.timeoutMs, maxBytes: settings.maxBytes });
+    robots =
+      !robotsRes.error && robotsRes.status === 200 && robotsRes.buffer
+        ? parseRobots(robotsRes.buffer.toString('utf8'))
+        : parseRobots('');
+  } catch {
+    robots = parseRobots('');
   }
 
   const patternResults = [];
@@ -237,6 +248,22 @@ async function main() {
       const rng = makeRng(`${settings.seed}:${pattern}:${n}`);
       const pathname = fillPattern(pattern, rng);
       const probeUrl = origin + pathname;
+      const parsedProbe = new URL(probeUrl);
+      let skipReason = null;
+      if (unsafeUrlReason(probeUrl)) skipReason = 'unsafe-url';
+      else if (!robots.isAllowed(parsedProbe.pathname + parsedProbe.search)) skipReason = 'robots.txt';
+      if (skipReason) {
+        probes.push({
+          url: maskUrl(probeUrl),
+          status: null,
+          error: null,
+          reason: null,
+          skipped: skipReason,
+          finalUrl: maskUrl(probeUrl),
+          redirectChain: [],
+        });
+        continue;
+      }
       let current = probeUrl;
       let status = null;
       let error = null;
@@ -285,6 +312,7 @@ async function main() {
         status,
         error,
         reason,
+        skipped: null,
         finalUrl: maskUrl(finalUrl),
         redirectChain: chain,
       };

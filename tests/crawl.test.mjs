@@ -155,8 +155,8 @@ test('crawl records pages, redirects, robots, sitemaps, parsed HTML and skips un
   const { server, other } = await startMainSite();
   const out = makeTempDir();
   try {
-    const result = await runNode([scriptPath('crawl.mjs'), server.url + '/', '--out', out, '--delay', '0', '--timeout', '300']);
-    assert.equal(result.code, 0, result.stderr);
+    const result = await runNode([scriptPath('crawl.mjs'), server.url + '/', '--out', out, '--delay', '0', '--timeout', '1000']);
+    assert.equal(result.code, 1, 'problems found (404/loop/offsite/timeout/JSON-LD) -> exit 1\n' + result.stderr);
     assert.match(result.stdout, /crawl:/);
     const file = join(out, 'crawl.json');
     assert.ok(existsSync(file));
@@ -305,11 +305,11 @@ test('two crawls of the same unchanged site are identical apart from time fields
   const out1 = makeTempDir();
   const out2 = makeTempDir();
   try {
-    const args = [server.url + '/', '--delay', '0', '--timeout', '300'];
+    const args = [server.url + '/', '--delay', '0', '--timeout', '1000'];
     const r1 = await runNode([scriptPath('crawl.mjs'), ...args, '--out', out1]);
     const r2 = await runNode([scriptPath('crawl.mjs'), ...args, '--out', out2]);
-    assert.equal(r1.code, 0, r1.stderr);
-    assert.equal(r2.code, 0, r2.stderr);
+    assert.equal(r1.code, 1, r1.stderr);
+    assert.equal(r2.code, 1, r2.stderr);
     const d1 = stripTimeFields(readJson(join(out1, 'crawl.json')));
     const d2 = stripTimeFields(readJson(join(out2, 'crawl.json')));
     assert.deepStrictEqual(d1, d2);
@@ -385,4 +385,185 @@ test('output folder safety: refuses public roots, allows with flag, supports spa
   } finally {
     await server.close();
   }
+});
+
+test('start-URL redirect: follows http/https and www/non-www variants, records them, rejects other hosts', async () => {
+  const { isSameSiteVariant } = await import('../scripts/lib/site.mjs');
+  assert.equal(isSameSiteVariant('http://example.com/a', 'https://example.com/b'), true);
+  assert.equal(isSameSiteVariant('https://www.example.com/a', 'https://example.com/b'), true);
+  assert.equal(isSameSiteVariant('http://www.example.com/a', 'https://example.com/b'), true);
+  assert.equal(isSameSiteVariant('https://example.com/a', 'https://evil.example.net/b'), false);
+  assert.equal(isSameSiteVariant('https://example.com/a', 'https://example.com:8443/b'), false);
+
+  const other = await startServer((req, res) => sendHtml(res, '<html><body>other</body></html>'));
+  const server = await startServer((req, res, { pathname }) => {
+    if (pathname === '/robots.txt') {
+      res.writeHead(404);
+      res.end();
+      return;
+    }
+    if (pathname === '/start') {
+      sendRedirect(res, '/home', 302);
+      return;
+    }
+    if (pathname === '/home') {
+      sendHtml(res, '<html><body><h1>Home</h1></body></html>');
+      return;
+    }
+    if (pathname === '/offsite-start') {
+      sendRedirect(res, other.url + '/landing', 302);
+      return;
+    }
+    sendHtml(res, 'missing', { status: 404 });
+  });
+  const out = makeTempDir();
+  const out2 = makeTempDir();
+  try {
+    const sameHost = await runNode([scriptPath('crawl.mjs'), server.url + '/start', '--out', out, '--delay', '0']);
+    assert.equal(sameHost.code, 0, sameHost.stderr);
+    const data = readJson(join(out, 'crawl.json'));
+    assert.ok(data.startRedirect, 'start redirect must be recorded');
+    assert.ok(data.startRedirect.requestedUrl.endsWith('/start'));
+    assert.ok(data.startRedirect.finalUrl.endsWith('/home'));
+    assert.equal(data.startRedirect.chain.length, 1);
+    assert.equal(data.pages.length, 1);
+    assert.equal(data.pages[0].url, data.url);
+
+    const offHost = await runNode([scriptPath('crawl.mjs'), server.url + '/offsite-start', '--out', out2, '--delay', '0']);
+    assert.equal(offHost.code, 1, 'off-host start redirect is a problem');
+    const data2 = readJson(join(out2, 'crawl.json'));
+    assert.equal(other.requests.length, 0, 'off-host start redirect must not be followed');
+    assert.equal(data2.pages[0].status, 302);
+    assert.ok(data2.pages[0].redirectOffsite.startsWith(other.url));
+  } finally {
+    await server.close();
+    await other.close();
+  }
+});
+
+test('HTML base href, template content and charset (header or meta)', async () => {
+  const latin1 = Buffer.from('<html><head><title>Caf\xe9</title></head><body><h1>Caf\xe9</h1></body></html>', 'latin1');
+  const latin1Meta = Buffer.from(
+    '<html><head><meta charset="windows-1252"><title>Caf\xe9 meta</title></head><body><h1>Caf\xe9 meta</h1></body></html>',
+    'latin1'
+  );
+  const server = await startServer((req, res, { pathname }) => {
+    if (pathname === '/robots.txt') {
+      res.writeHead(404);
+      res.end();
+      return;
+    }
+    if (pathname === '/') {
+      sendHtml(
+        res,
+        '<html lang="en"><head><title>Home</title></head><body><a href="/base">base</a><a href="/tpl">tpl</a><a href="/latin1">latin1</a><a href="/meta-charset">meta</a></body></html>'
+      );
+      return;
+    }
+    if (pathname === '/base') {
+      sendHtml(
+        res,
+        '<html><head><base href="/sub/"><title>Base</title></head><body><h1>Base</h1><a href="child">child</a><img src="pic.png"></body></html>'
+      );
+      return;
+    }
+    if (pathname === '/sub/child') {
+      sendHtml(res, '<html><body><h1>Child</h1></body></html>');
+      return;
+    }
+    if (pathname === '/tpl') {
+      sendHtml(
+        res,
+        '<html><head><title>Template test</title></head><body><template><h1>Hidden heading</h1><a href="/should-not-visit">hidden</a></template><template><template><a href="/also-not">nested</a></template><a href="/nested-hidden">n2</a></template><h1>Shown heading</h1><a href="/sub/child">ok</a></body></html>'
+      );
+      return;
+    }
+    if (pathname === '/latin1') {
+      res.writeHead(200, { 'content-type': 'text/html; charset=windows-1252' });
+      res.end(latin1);
+      return;
+    }
+    if (pathname === '/meta-charset') {
+      res.writeHead(200, { 'content-type': 'text/html' });
+      res.end(latin1Meta);
+      return;
+    }
+    sendHtml(res, 'missing', { status: 404 });
+  });
+  const out = makeTempDir();
+  try {
+    const result = await runNode([scriptPath('crawl.mjs'), server.url + '/', '--out', out, '--delay', '0']);
+    const data = readJson(join(out, 'crawl.json'));
+    const page = (suffix) => data.pages.find((p) => p.url.endsWith(suffix));
+
+    const base = page('/base');
+    assert.ok(base.html.internalLinks.some((l) => l.endsWith('/sub/child')), 'base href must resolve relative links');
+    assert.ok(base.html.imagesWithoutAlt.some((s) => s.endsWith('/sub/pic.png') || s === 'pic.png'), 'base href applies to media');
+    assert.ok(page('/sub/child'), 'link resolved via base href was crawled');
+
+    const tpl = page('/tpl');
+    assert.deepEqual(tpl.html.headings.h1, ['Shown heading']);
+    assert.ok(!tpl.html.internalLinks.some((l) => l.includes('should-not-visit')));
+    assert.ok(!tpl.html.internalLinks.some((l) => l.includes('also-not')));
+    assert.ok(!tpl.html.internalLinks.some((l) => l.includes('nested-hidden')));
+    assert.ok(!server.requests.some((r) => /should-not-visit|also-not|nested-hidden/.test(r.url)));
+
+    assert.equal(page('/latin1').html.title, 'Café');
+    assert.equal(page('/latin1').html.charset, 'windows-1252');
+    assert.equal(page('/meta-charset').html.title, 'Café meta');
+    assert.equal(page('/meta-charset').html.charset, 'windows-1252');
+    assert.equal(page('/meta-charset').html.headings.h1[0], 'Café meta');
+    assert.equal(result.code, 0, result.stderr);
+  } finally {
+    await server.close();
+  }
+});
+
+test('crawl exits 0 on a clean site and 1 for linked 404, redirect loop and invalid JSON-LD', async () => {
+  async function runWith(handler) {
+    const server = await startServer(handler);
+    const out = makeTempDir();
+    try {
+      const result = await runNode([scriptPath('crawl.mjs'), server.url + '/', '--out', out, '--delay', '0']);
+      return { result, data: readJson(join(out, 'crawl.json')) };
+    } finally {
+      await server.close();
+    }
+  }
+  const clean = await runWith((req, res, { pathname }) => {
+    if (pathname === '/robots.txt') {
+      res.writeHead(404);
+      res.end();
+      return;
+    }
+    sendHtml(res, '<html><body><h1>Clean</h1></body></html>');
+  });
+  assert.equal(clean.result.code, 0, clean.result.stderr);
+
+  const only404 = await runWith((req, res, { pathname }) => {
+    if (pathname === '/') return sendHtml(res, '<html><body><a href="/gone">x</a></body></html>');
+    sendHtml(res, 'missing', { status: 404 });
+  });
+  assert.equal(only404.result.code, 1);
+  assert.equal(only404.data.summary.problemCount >= 1, true);
+
+  const onlyLoop = await runWith((req, res, { pathname }) => {
+    if (pathname === '/') return sendHtml(res, '<html><body><a href="/a">x</a></body></html>');
+    if (pathname === '/a') return sendRedirect(res, '/b');
+    if (pathname === '/b') return sendRedirect(res, '/a');
+    res.writeHead(404);
+    res.end();
+  });
+  assert.equal(onlyLoop.result.code, 1);
+  assert.equal(onlyLoop.data.pages.some((p) => p.redirectLoop), true);
+
+  const onlyJsonLd = await runWith((req, res, { pathname }) => {
+    if (pathname === '/') {
+      return sendHtml(res, '<html><head><script type="application/ld+json">{bad json</script></head><body><h1>x</h1></body></html>');
+    }
+    res.writeHead(404);
+    res.end();
+  });
+  assert.equal(onlyJsonLd.result.code, 1);
+  assert.equal(onlyJsonLd.data.pages[0].html.jsonLdErrors.length, 1);
 });

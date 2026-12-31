@@ -96,3 +96,49 @@ test('soft404 reports no findings on a clean site and works without crawl.json',
     await server.close();
   }
 });
+
+test('soft404 probes obey robots.txt and unsafe-URL rules', async () => {
+  const server = await startServer((req, res, { pathname }) => {
+    if (pathname === '/robots.txt') {
+      res.writeHead(200, { 'content-type': 'text/plain' });
+      res.end('User-agent: *\nDisallow: /admin/\n');
+      return;
+    }
+    if (pathname === '/') {
+      sendHtml(
+        res,
+        '<html><body><a href="/admin/1">admin</a><a href="/delete/1">delete</a><a href="/product/1">product</a></body></html>'
+      );
+      return;
+    }
+    if (pathname === '/product/1' || pathname === '/admin/1' || pathname === '/delete/1') {
+      sendHtml(res, '<html><body><h1>ok</h1></body></html>');
+      return;
+    }
+    sendHtml(res, 'missing', { status: 404 });
+  });
+  const out = makeTempDir();
+  try {
+    const crawl = await runNode([scriptPath('crawl.mjs'), server.url + '/', '--out', out, '--delay', '0']);
+    assert.ok([0, 1].includes(crawl.code), crawl.stderr);
+    const logAfterCrawl = server.requests.length;
+    assert.ok(!server.requests.some((r) => r.url.startsWith('/admin')));
+    assert.ok(!server.requests.some((r) => r.url.startsWith('/delete')));
+    const run = await runNode([scriptPath('soft404.mjs'), server.url + '/', '--out', out, '--delay', '0']);
+    assert.equal(run.code, 0, run.stderr);
+    const data = readJson(join(out, 'soft404.json'));
+    const pattern = (name) => data.patterns.find((p) => p.pattern === name);
+    const admin = pattern('/admin/:id');
+    const del = pattern('/delete/:id');
+    assert.ok(admin && del, 'patterns derived from links: ' + JSON.stringify(data.patterns.map((p) => p.pattern)));
+    assert.ok(admin.probes.every((p) => p.skipped === 'robots.txt'), JSON.stringify(admin.probes));
+    assert.ok(del.probes.every((p) => p.skipped === 'unsafe-url'), JSON.stringify(del.probes));
+    assert.equal(admin.probes.some((p) => p.status !== null && p.status !== undefined), false);
+    const soft404Requests = server.requests.slice(logAfterCrawl).map((r) => r.url);
+    assert.ok(!soft404Requests.some((u) => u.startsWith('/admin')), 'robots-blocked probe must not be requested');
+    assert.ok(!soft404Requests.some((u) => u.startsWith('/delete')), 'unsafe probe must not be requested');
+    assert.deepEqual(data.findings, []);
+  } finally {
+    await server.close();
+  }
+});

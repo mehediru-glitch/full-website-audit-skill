@@ -42,7 +42,7 @@ Copy the matching skeleton into the report folder (default `audit-reports/`) as 
 
 ## Complete findings
 
-Group findings by severity in this order, using bold labels (not headings) so every finding keeps its `### A07-001 — <title>` heading from `references/finding-template.md`.
+Group findings by severity in this order, using bold labels (not headings) so every finding keeps its `### A07-001 — <title>` heading from `references/finding-template.md`. Every finding includes **Rule ID** from `references/rule-ids.md`, or `R<NN>-MANUAL-<SHORT-NAME>` for judgment findings.
 
 **P0 — Critical**
 

@@ -6,6 +6,7 @@ Copy this block for every finding. Keep every field — write "None" only when a
 ### A07-001 — <short, specific finding title>
 
 - **Audit category:** 07 — Technical SEO
+- **Rule ID:** R07-SOFT404 (permanent ID from `references/rule-ids.md`; a judgment finding without a scripted rule uses `R<NN>-MANUAL-<SHORT-NAME>`)
 - **Affected page / URL:** https://example.com/path (affected on: all pages | listed URLs)
 - **File path / line:** `path/to/file.php:123`
 - **Severity:** P1 — High

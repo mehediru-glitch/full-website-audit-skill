@@ -49,6 +49,27 @@ function cleanText(value) {
 
 const RAW_TEXT_TAGS = new Set(['script', 'style', 'title', 'textarea']);
 
+export function detectCharset(buffer, contentType) {
+  const fromHeader = /charset\s*=\s*["']?([a-zA-Z0-9_\-]+)/i.exec(String(contentType || ''));
+  if (fromHeader) return fromHeader[1].toLowerCase();
+  if (buffer && buffer.length) {
+    const head = buffer.subarray(0, 2048).toString('latin1');
+    const fromMeta = /<meta[^>]+charset\s*=\s*["']?\s*([a-zA-Z0-9_\-]+)/i.exec(head);
+    if (fromMeta) return fromMeta[1].toLowerCase();
+  }
+  return 'utf-8';
+}
+
+export function decodeHtmlBuffer(buffer, contentType) {
+  const charset = detectCharset(buffer, contentType);
+  try {
+    const decoder = new TextDecoder(charset, { fatal: false });
+    return { text: decoder.decode(buffer), charset: (decoder.encoding || charset).toLowerCase() };
+  } catch {
+    return { text: Buffer.from(buffer).toString('utf8'), charset: 'utf-8' };
+  }
+}
+
 export function parseHtml(html) {
   const out = {
     title: null,
@@ -56,6 +77,7 @@ export function parseHtml(html) {
     canonical: null,
     metaRobots: null,
     lang: null,
+    baseHref: null,
     headings: { h1: [], h2: [], h3: [], h4: [], h5: [], h6: [] },
     hreflang: [],
     anchors: [],
@@ -71,9 +93,10 @@ export function parseHtml(html) {
   let i = 0;
   let headingTag = null;
   let headingBuf = '';
+  let templateDepth = 0;
 
   const appendText = (text) => {
-    if (headingTag) headingBuf += text;
+    if (headingTag && templateDepth === 0) headingBuf += text;
   };
 
   while (i < n) {
@@ -101,19 +124,20 @@ export function parseHtml(html) {
     }
 
     if (html[lt + 1] === '/') {
-      if (headingTag) {
-        let j = lt + 2;
-        while (j < n && /\s/.test(html[j])) j++;
-        let closeName = '';
-        while (j < n && /[a-zA-Z0-9:-]/.test(html[j])) {
-          closeName += html[j];
-          j++;
-        }
-        if (closeName.toLowerCase() === headingTag) {
-          out.headings[headingTag].push(cleanText(headingBuf));
-          headingTag = null;
-          headingBuf = '';
-        }
+      let j = lt + 2;
+      while (j < n && /\s/.test(html[j])) j++;
+      let closeName = '';
+      while (j < n && /[a-zA-Z0-9:-]/.test(html[j])) {
+        closeName += html[j];
+        j++;
+      }
+      closeName = closeName.toLowerCase();
+      if (closeName === 'template' && templateDepth > 0) {
+        templateDepth--;
+      } else if (headingTag && templateDepth === 0 && closeName === headingTag) {
+        out.headings[headingTag].push(cleanText(headingBuf));
+        headingTag = null;
+        headingBuf = '';
       }
       const gt = html.indexOf('>', lt + 2);
       i = gt === -1 ? n : gt + 1;
@@ -218,7 +242,15 @@ export function parseHtml(html) {
       continue;
     }
 
-    if (name === 'html' && attrs.lang !== undefined) {
+    if (name === 'template' && !selfClose) {
+      templateDepth++;
+      continue;
+    }
+    if (templateDepth > 0) continue;
+
+    if (name === 'base') {
+      if (attrs.href !== undefined && out.baseHref === null) out.baseHref = attrs.href.trim() || null;
+    } else if (name === 'html' && attrs.lang !== undefined) {
       out.lang = attrs.lang.trim() || null;
     } else if (name === 'meta') {
       const key = (attrs.name || attrs.property || '').toLowerCase();

@@ -4,9 +4,10 @@ import { DEFAULTS, EXIT, VERSION } from './lib/constants.mjs';
 import { UsageError, parseArgs, parsePositiveInt, wantsHelp } from './lib/args.mjs';
 import { assertSafeOutputDir, maskUrl, unsafeUrlReason } from './lib/safety.mjs';
 import { isHtmlContentType, requestOnce, sleep } from './lib/http.mjs';
-import { parseHtml } from './lib/html.mjs';
+import { decodeHtmlBuffer, parseHtml } from './lib/html.mjs';
 import { parseRobots } from './lib/robots.mjs';
 import { collectSitemaps } from './lib/sitemap.mjs';
+import { isSameSiteVariant } from './lib/site.mjs';
 import { utcNow, writeEvidence } from './lib/json.mjs';
 
 const HELP = `crawl.mjs — collect crawl evidence for a website
@@ -25,14 +26,15 @@ Options:
   --help                    Show this help
 
 Behaviour:
-  - GET only; same host; respects robots.txt (longest-match, Allow wins ties)
+  - GET only; respects robots.txt (longest-match, Allow wins ties)
+  - Same-site crawl: the start URL may redirect between http/https or www/non-www of the same domain —
+    the final host is used and the redirect is recorded. Redirects to any other host are recorded, not followed.
   - Never requests logout, delete, unsubscribe, add-to-cart or payment URLs
   - Stops after ${DEFAULTS.stopAfterServerErrors} consecutive 429/5xx responses
-  - Records redirect chains; redirects to another host are recorded, not followed
   - Writes <out>/crawl.json with script version, UTC time, settings, pages and sitemap comparison
-  - JavaScript is NOT executed; only server-delivered HTML is parsed
+  - JavaScript is NOT executed; only server-delivered HTML is parsed (charset from header or <meta>)
 
-Exit codes: 0 = crawl completed, 1 = crawl stopped early or the start URL failed, 2 = could not run
+Exit codes: 0 = crawl completed with no problems, 1 = problems found (404/5xx, redirect loop/offsite, page error, invalid JSON-LD) or crawl stopped, 2 = could not run
 `;
 
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
@@ -74,30 +76,81 @@ function parseCrawlArgs(argv) {
 }
 
 export async function crawl({ start, settings }) {
-  const startUrl = stripHash(start.href);
-  const startOrigin = start.origin;
-  const startHost = start.host;
-  const sameHost = (href) => {
-    try {
-      return new URL(href).host === startHost;
-    } catch {
-      return false;
-    }
-  };
+  const requestedUrl = stripHash(start.href);
+  if (unsafeUrlReason(requestedUrl)) {
+    throw new UsageError(`Refused: unsafe URL pattern (logout/delete/cart/payment etc.): ${maskUrl(requestedUrl)}`);
+  }
 
-  // robots.txt
-  const robotsUrl = startOrigin + '/robots.txt';
+  // Resolve the start URL first: same-domain variants (http/https, www/non-www) are followed and recorded.
+  const prefetched = new Map();
+  const startChain = [];
+  let startOffsite = null;
+  let startLoop = false;
+  let startFinalKey = requestedUrl;
+  let startResponse = null;
+  {
+    let cur = requestedUrl;
+    const seen = new Set([cur]);
+    for (let hop = 0; hop <= DEFAULTS.redirectLimit; hop++) {
+      const res = await requestOnce(cur, { timeoutMs: settings.timeoutMs, maxBytes: settings.maxBytes });
+      startFinalKey = cur;
+      startResponse = res;
+      if (res.error) break;
+      if ([301, 302, 303, 307, 308].includes(res.status) && res.headers.location) {
+        let nextUrl;
+        try {
+          nextUrl = stripHash(new URL(res.headers.location, cur).href);
+        } catch {
+          break;
+        }
+        startChain.push({ url: maskUrl(cur), status: res.status, location: maskUrl(nextUrl) });
+        if (seen.has(nextUrl) || hop >= DEFAULTS.redirectLimit) {
+          startLoop = true;
+          break;
+        }
+        if (!isSameSiteVariant(cur, nextUrl)) {
+          startOffsite = nextUrl;
+          break;
+        }
+        seen.add(nextUrl);
+        cur = nextUrl;
+        startFinalKey = cur;
+        startResponse = null;
+        continue;
+      }
+      break;
+    }
+  }
+  if (startResponse && !prefetched.has(startFinalKey)) prefetched.set(startFinalKey, startResponse);
+
+  const startRedirect =
+    startChain.length > 0
+      ? {
+          requestedUrl: maskUrl(requestedUrl),
+          finalUrl: maskUrl(startFinalKey),
+          chain: startChain,
+          offsiteHost: startOffsite ? new URL(startOffsite).host : null,
+          loop: startLoop,
+        }
+      : null;
+
+  const finalStart = new URL(startFinalKey);
+  const crawlOrigin = finalStart.origin;
+  const sameSiteHref = (href) => isSameSiteVariant(href, startFinalKey);
+
+  // robots.txt (on the final origin)
+  const robotsUrl = crawlOrigin + '/robots.txt';
   const robotsRes = await requestOnce(robotsUrl, { timeoutMs: settings.timeoutMs, maxBytes: settings.maxBytes });
   let robots;
-  let robotsStatus = robotsRes.status ?? null;
+  const robotsStatus = robotsRes.status ?? null;
   if (!robotsRes.error && robotsRes.status === 200 && robotsRes.buffer) {
     robots = parseRobots(robotsRes.buffer.toString('utf8'));
   } else {
     robots = parseRobots('');
   }
 
-  // sitemaps
-  const sitemapCandidates = [...robots.sitemaps, startOrigin + '/sitemap.xml'];
+  // sitemaps (from the final origin)
+  const sitemapCandidates = [...robots.sitemaps, crawlOrigin + '/sitemap.xml'];
   const sitemapData = await collectSitemaps([...new Set(sitemapCandidates)], {
     timeoutMs: settings.timeoutMs,
     maxBytes: settings.maxBytes,
@@ -109,10 +162,14 @@ export async function crawl({ start, settings }) {
     if (!skippedMap.has(key)) skippedMap.set(key, { url: maskUrl(url), reason });
   };
   const robotsBlocked = new Map();
+  const internalRedirects = new Map();
+  const noteInternalRedirect = (from, to, status) => {
+    const entry = { from: maskUrl(from), to: maskUrl(to), status };
+    internalRedirects.set(`${entry.from}|${entry.to}`, entry);
+  };
   const pages = [];
   let stoppedReason = null;
   let limitReached = false;
-  let redirectOffsiteSeen = false;
   let lastRequestDone = 0;
   let consecutiveServerErrors = 0;
   const visited = new Set();
@@ -126,7 +183,7 @@ export async function crawl({ start, settings }) {
       return false;
     }
     const u = new URL(rawUrl);
-    if (u.host !== startHost) return false;
+    if (!sameSiteHref(u.href)) return false;
     const pathAndQuery = u.pathname + u.search;
     if (!robots.isAllowed(pathAndQuery)) {
       robotsBlocked.set(stripHash(rawUrl), maskUrl(stripHash(rawUrl)));
@@ -138,20 +195,18 @@ export async function crawl({ start, settings }) {
     return true;
   };
 
-  const startKey = stripHash(start.href);
-  if (unsafeUrlReason(startKey)) {
-    throw new UsageError(`Refused: unsafe URL pattern (logout/delete/cart/payment etc.): ${maskUrl(startKey)}`);
+  visited.add(startFinalKey);
+  if (checkGate(startFinalKey)) queue.push({ url: startFinalKey, depth: 0 });
+  if (startRedirect && startChain.length > 0) {
+    const lastHop = startChain[startChain.length - 1];
+    if (!startOffsite && !startLoop) noteInternalRedirect(lastHop.url, lastHop.location, lastHop.status);
   }
-  visited.add(startKey);
-  if (checkGate(startKey)) queue.push({ url: startKey, depth: 0 });
 
   const delayWait = async () => {
     if (settings.delayMs <= 0) return;
     const wait = settings.delayMs - (Date.now() - lastRequestDone);
     if (wait > 0) await sleep(wait);
   };
-
-  let startFailed = false;
 
   while (queue.length > 0) {
     if (pages.length >= settings.maxPages) {
@@ -172,7 +227,13 @@ export async function crawl({ start, settings }) {
 
     while (true) {
       await delayWait();
-      response = await requestOnce(current, { timeoutMs: settings.timeoutMs, maxBytes: settings.maxBytes });
+      const cached = prefetched.get(current);
+      if (cached) {
+        prefetched.delete(current);
+        response = cached;
+      } else {
+        response = await requestOnce(current, { timeoutMs: settings.timeoutMs, maxBytes: settings.maxBytes });
+      }
       lastRequestDone = Date.now();
       if (response.error) {
         finalUrl = current;
@@ -187,17 +248,19 @@ export async function crawl({ start, settings }) {
           break;
         }
         const nextKey = stripHash(nextUrl);
-        chain.push({ url: maskUrl(current), status: response.status, location: maskUrl(nextUrl) });
+        chain.push({ url: maskUrl(current), status: response.status, location: maskUrl(nextKey) });
         if (seenChain.has(nextKey) || hops >= DEFAULTS.redirectLimit) {
           loop = true;
           finalUrl = current;
           break;
         }
-        if (!sameHost(nextKey)) {
+        if (!sameSiteHref(nextKey)) {
           offsite = nextKey;
-          redirectOffsiteSeen = true;
           finalUrl = current;
           break;
+        }
+        if (new URL(nextKey).host !== new URL(current).host || new URL(nextKey).protocol !== new URL(current).protocol) {
+          noteInternalRedirect(current, nextKey, response.status);
         }
         seenChain.add(nextKey);
         current = nextKey;
@@ -232,11 +295,8 @@ export async function crawl({ start, settings }) {
     };
 
     if (!response.error) {
-      if (response.status === 429 || response.status >= 500) {
-        consecutiveServerErrors++;
-      } else {
-        consecutiveServerErrors = 0;
-      }
+      if (response.status === 429 || response.status >= 500) consecutiveServerErrors++;
+      else consecutiveServerErrors = 0;
     }
 
     if (
@@ -247,7 +307,16 @@ export async function crawl({ start, settings }) {
       isHtmlContentType(response.contentType) &&
       response.buffer
     ) {
-      const parsed = parseHtml(response.buffer.toString('utf8'));
+      const decoded = decodeHtmlBuffer(response.buffer, response.contentType);
+      const parsed = parseHtml(decoded.text);
+      let effectiveBase = finalUrl;
+      if (parsed.baseHref) {
+        try {
+          effectiveBase = new URL(parsed.baseHref, finalUrl).href;
+        } catch {
+          effectiveBase = finalUrl;
+        }
+      }
       const internalSeen = new Set();
       const internalLinks = [];
       let externalCount = 0;
@@ -256,13 +325,13 @@ export async function crawl({ start, settings }) {
         if (!trimmed) continue;
         let resolved;
         try {
-          resolved = new URL(trimmed, finalUrl);
+          resolved = new URL(trimmed, effectiveBase);
         } catch {
           continue;
         }
         if (resolved.protocol !== 'http:' && resolved.protocol !== 'https:') continue;
         const hrefKey = stripHash(resolved.href);
-        if (!sameHost(hrefKey)) {
+        if (!sameSiteHref(hrefKey)) {
           externalCount++;
           continue;
         }
@@ -278,7 +347,7 @@ export async function crawl({ start, settings }) {
       const hreflang = parsed.hreflang.map((entry) => {
         let resolved = entry.href;
         try {
-          resolved = new URL(entry.href, finalUrl).href;
+          resolved = new URL(entry.href, effectiveBase).href;
         } catch {
           /* keep raw */
         }
@@ -287,18 +356,20 @@ export async function crawl({ start, settings }) {
       let canonical = parsed.canonical;
       if (canonical) {
         try {
-          canonical = new URL(canonical, finalUrl).href;
+          canonical = new URL(canonical, effectiveBase).href;
         } catch {
           /* keep raw */
         }
         canonical = maskUrl(canonical);
       }
       page.html = {
+        charset: decoded.charset,
         lang: parsed.lang,
         title: parsed.title,
         description: parsed.description,
         canonical,
         metaRobots: parsed.metaRobots,
+        baseHref: parsed.baseHref ? maskUrl(effectiveBase) : null,
         headings: parsed.headings,
         hreflang,
         openGraph: parsed.openGraph,
@@ -316,9 +387,6 @@ export async function crawl({ start, settings }) {
       stoppedReason = 'repeated-429-or-5xx';
       break;
     }
-    if (item.depth === 0 && (response.error || (response.status !== null && response.status >= 400))) {
-      startFailed = true;
-    }
   }
 
   const sitemapUrlSet = new Set(sitemapData.urls.map((u) => stripHash(u)));
@@ -331,12 +399,27 @@ export async function crawl({ start, settings }) {
   const skipped = [...skippedMap.values()].sort((a, b) => (a.url + a.reason).localeCompare(b.url + b.reason));
   const blockedOwnSite = [...robotsBlocked.values()].sort();
   const sitemapUrlsMasked = sitemapData.urls.map((u) => maskUrl(u)).sort();
+  const internalRedirectList = [...internalRedirects.values()].sort((a, b) =>
+    (a.from + a.to).localeCompare(b.from + b.to)
+  );
+
+  const problemPages = pages.filter(
+    (p) =>
+      p.error ||
+      (p.status !== null && (p.status >= 400 || p.redirectLoop || p.redirectOffsite)) ||
+      (p.html && p.html.jsonLdErrors.length > 0)
+  );
+  const startPage = pages.find((p) => p.url === maskUrl(startFinalKey));
+  const startFailed = !startPage || !!startPage.error || (startPage.status !== null && startPage.status >= 400);
 
   const evidence = {
     script: 'crawl',
     version: VERSION,
     generatedAt: utcNow(),
-    url: maskUrl(startUrl),
+    url: maskUrl(startFinalKey),
+    requestedUrl: maskUrl(requestedUrl),
+    startRedirect,
+    indexableOrigin: crawlOrigin,
     javascriptExecuted: false,
     settings: {
       delayMs: settings.delayMs,
@@ -355,9 +438,10 @@ export async function crawl({ start, settings }) {
       skippedCount: skipped.length,
       robotsBlockedOwnSiteCount: blockedOwnSite.length,
       startFailed,
+      problemCount: problemPages.length,
     },
     robots: {
-      url: robotsUrl,
+      url: maskUrl(robotsUrl),
       status: robotsStatus,
       exists: robotsStatus === 200 && !robotsRes.error,
       crawlDelay: robots.crawlDelay,
@@ -371,11 +455,15 @@ export async function crawl({ start, settings }) {
       errors: sitemapData.errors.sort((a, b) => a.url.localeCompare(b.url)),
     },
     orphanComparison: { mode: orphanMode, urls: missingFromCrawl },
+    internalRedirects: internalRedirectList,
     skipped,
     pages,
   };
 
-  return { evidence, exitCode: stoppedReason || startFailed ? EXIT.PROBLEMS : EXIT.OK };
+  return {
+    evidence,
+    exitCode: stoppedReason || problemPages.length > 0 ? EXIT.PROBLEMS : EXIT.OK,
+  };
 }
 
 async function main() {
@@ -416,7 +504,7 @@ async function main() {
   const s = result.evidence.summary;
   process.stdout.write(
     `crawl: ${s.pagesCrawled} page(s) -> ${outPath}\n` +
-      `  limitReached=${s.limitReached} stoppedReason=${s.stoppedReason || 'none'} skipped=${s.skippedCount} robotsBlockedOwnSite=${s.robotsBlockedOwnSiteCount}\n` +
+      `  limitReached=${s.limitReached} stoppedReason=${s.stoppedReason || 'none'} skipped=${s.skippedCount} robotsBlockedOwnSite=${s.robotsBlockedOwnSiteCount} problems=${s.problemCount}\n` +
       `  orphanComparison=${result.evidence.orphanComparison.mode} (${result.evidence.orphanComparison.urls.length} URL(s)); JavaScript is not executed\n`
   );
   return result.exitCode;

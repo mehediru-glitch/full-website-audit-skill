@@ -46,6 +46,7 @@ const REQUIRED_SECTIONS = [
 ];
 const REQUIRED_FIELDS = [
   'Audit category',
+  'Rule ID',
   'Affected page / URL',
   'File path / line',
   'Severity',
@@ -100,7 +101,7 @@ function stripInlineCode(line) {
   return line.replace(/`[^`]*`/g, ' ');
 }
 
-function parseReport(text) {
+export function parseReport(text) {
   const lines = text.split(/\r?\n/);
   let inFence = false;
   const headings = [];
@@ -174,6 +175,7 @@ function parseReport(text) {
   };
   const counts = {};
   const countsTable = { found: false, line: null };
+  const verdictCounts = [];
   const indexIds = [];
   let indexFound = false;
   if (execHeading) {
@@ -186,6 +188,13 @@ function parseReport(text) {
         countsTable.found = true;
         countsTable.line = i + 1;
       }
+      if (!/^\s*\|/.test(lines[i])) {
+        const re = /\b(\d+)\s+(critical|high|medium|low)\b/gi;
+        let vm;
+        while ((vm = re.exec(lines[i])) !== null) {
+          verdictCounts.push({ count: Number(vm[1]), level: vm[2].toLowerCase() });
+        }
+      }
       if (/^\*\*Findings index\*\*/.test(lines[i].trim())) indexFound = true;
       if (indexFound) {
         const im = /^\|\s*(A\d{2}-\d{3})\s*\|/.exec(lines[i]);
@@ -195,13 +204,29 @@ function parseReport(text) {
   }
 
   let scopeHasSampling = false;
+  let scopeText = '';
   if (scopeHeading) {
     const end = nextH2(scopeHeading.index);
-    const scopeText = lines.slice(scopeHeading.index + 1, end).join('\n');
+    scopeText = lines.slice(scopeHeading.index + 1, end).join('\n');
     scopeHasSampling = /checked\s+\d+\s+of\s+\d+/i.test(scopeText);
   }
 
-  return { lines, fenceMask, headings, sectionIndex, header, findings, fixLog, counts, countsTable, indexFound, indexIds, scopeHasSampling };
+  return {
+    lines,
+    fenceMask,
+    headings,
+    sectionIndex,
+    header,
+    findings,
+    fixLog,
+    counts,
+    countsTable,
+    verdictCounts,
+    indexFound,
+    indexIds,
+    scopeHasSampling,
+    scopeText,
+  };
 }
 
 export function validateReport(text) {
@@ -258,6 +283,16 @@ export function validateReport(text) {
       }
     }
 
+    const ruleId = (finding.fields['rule id'] || '').trim();
+    if (ruleId) {
+      const rm = /^R(\d{2})-(MANUAL-[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*|[A-Z][A-Z0-9]*(?:-[A-Z0-9]+)*)$/.exec(ruleId);
+      if (!rm) {
+        errors.push(`${id}: invalid Rule ID "${ruleId}"`);
+      } else if (rm[1] !== finding.audit) {
+        errors.push(`${id}: Rule ID ${ruleId} does not match audit ${finding.audit}`);
+      }
+    }
+
     const sev = normalizeSeverity(finding.fields.severity);
     if (finding.fields.severity && !sev) errors.push(`${id}: invalid severity "${finding.fields.severity}"`);
     if (sev) severityCounts[sev]++;
@@ -309,6 +344,19 @@ export function validateReport(text) {
       if (reported !== severityCounts[sev]) {
         errors.push(`${sev} summary count ${reported} does not match ${severityCounts[sev]} finding(s)`);
       }
+    }
+  }
+
+  const LEVEL_TO_SEV = { critical: 'P0', high: 'P1', medium: 'P2', low: 'P3' };
+  const checkedVerdict = new Set();
+  for (const vc of parsed.verdictCounts) {
+    const sev = LEVEL_TO_SEV[vc.level];
+    if (!sev) continue;
+    const key = `${vc.level}:${vc.count}`;
+    if (checkedVerdict.has(key)) continue;
+    checkedVerdict.add(key);
+    if (vc.count !== severityCounts[sev]) {
+      errors.push(`Verdict says ${vc.count} ${vc.level} but findings have ${severityCounts[sev]} ${sev}`);
     }
   }
 

@@ -7,22 +7,26 @@ import { scriptPath, runNode, makeTempDir, repoRoot } from './helpers.mjs';
 
 function findingBlock({
   id = 'A07-001',
+  ruleId = 'R07-MANUAL-EXAMPLE',
   severity = 'P2 — Medium',
   confidence = 'Confirmed',
   status = 'Open',
   affected = 'https://example.com/a',
+  file = 'src/app.php:10',
   problem = 'Something is wrong.',
+  evidence = '`curl` output.',
 } = {}) {
   return `### ${id} — Example issue
 
 - **Audit category:** 07 — Technical SEO
+- **Rule ID:** ${ruleId}
 - **Affected page / URL:** ${affected}
-- **File path / line:** \`src/app.php:10\`
+- **File path / line:** \`${file}\`
 - **Severity:** ${severity}
 - **Confidence:** ${confidence}
 - **Status:** ${status}
 - **Problem:** ${problem}
-- **Evidence:** \`curl\` output.
+- **Evidence:** ${evidence}
 - **Impact:** Users affected.
 - **Recommended fix:** Fix it.
 - **Verification method:** Re-run the check.
@@ -34,11 +38,14 @@ function makeReport({
   counts = { P0: 0, P1: 0, P2: 1, P3: 0 },
   fixLogRows = [],
   extra = '',
+  verdict = null,
 } = {}) {
+  const verdictLine = verdict ?? `Verdict: ${counts.P0} critical, ${counts.P1} high, ${counts.P2} medium, ${counts.P3} low finding(s).`;
   const rows = findings
     .map((block) => {
       const id = /### (A\d{2}-\d{3})/.exec(block)[1];
-      return `| ${id} | P2 | Example | \`src/app.php:10\` | Low |`;
+      const sev = /\*\*Severity:\*\*\s*(P[0-3])/.exec(block);
+      return `| ${id} | ${sev ? sev[1] : 'P2'} | Example | \`src/app.php:10\` | Low |`;
     })
     .join('\n');
   const fixLogSection = fixLogRows.length
@@ -52,7 +59,7 @@ function makeReport({
 
 ## Executive summary
 
-Example summary.
+Example summary. ${verdictLine}
 
 | Severity | Count |
 |----------|-------|
@@ -126,7 +133,55 @@ test('the original sample report from bd3aa64 fails and lists its real errors', 
   assert.match(result.stdout, /Scope & coverage must report "checked X of Y"/);
   assert.match(result.stdout, /Repair roadmap table is missing the "Depends on" column/);
   assert.match(result.stdout, /does not match Fix log status "verified"/);
+  assert.match(result.stdout, /Verdict says 1 critical but findings have 0 P0/);
   assert.match(result.stdout, /WARN: Non-sequential finding IDs/);
+});
+
+test('validator compares verdict counts with findings and requires a valid Rule ID', async () => {
+  const out = makeTempDir();
+
+  const verdictMismatch = await runValidator(
+    out,
+    'verdict-mismatch.md',
+    makeReport({ verdict: 'Verdict: 0 critical, 2 high, 2 medium, 0 low finding(s).' })
+  );
+  assert.equal(verdictMismatch.code, 1);
+  assert.match(verdictMismatch.stdout, /Verdict says 2 high but findings have 0 P1/);
+  assert.match(verdictMismatch.stdout, /Verdict says 2 medium but findings have 1 P2/);
+
+  const verdictMatch = await runValidator(out, 'verdict-match.md', makeReport());
+  assert.equal(verdictMatch.code, 0, verdictMatch.stdout);
+
+  const missingRule = await runValidator(
+    out,
+    'missing-rule.md',
+    makeReport({ findings: [findingBlock().replace('- **Rule ID:** R07-MANUAL-EXAMPLE\n', '')] })
+  );
+  assert.equal(missingRule.code, 1);
+  assert.match(missingRule.stdout, /missing field \*\*Rule ID:\*\*/);
+
+  const badRule = await runValidator(
+    out,
+    'bad-rule.md',
+    makeReport({ findings: [findingBlock({ ruleId: 'R08-SOFT404' })] })
+  );
+  assert.equal(badRule.code, 1);
+  assert.match(badRule.stdout, /Rule ID R08-SOFT404 does not match audit 07/);
+
+  const manualRule = await runValidator(
+    out,
+    'manual-rule.md',
+    makeReport({ findings: [findingBlock({ ruleId: 'R07-MANUAL-CANONICAL-MISSING' })] })
+  );
+  assert.equal(manualRule.code, 0, manualRule.stdout);
+
+  const malformedRule = await runValidator(
+    out,
+    'malformed-rule.md',
+    makeReport({ findings: [findingBlock({ ruleId: 'R07-manual bad' })] })
+  );
+  assert.equal(malformedRule.code, 1);
+  assert.match(malformedRule.stdout, /invalid Rule ID/);
 });
 
 test('validator fails on duplicates, bad values, count mismatch, placeholders, assumption P0/P1, verified without fix row', async () => {

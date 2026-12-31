@@ -8,7 +8,7 @@
 
 ## Executive summary
 
-This sample covers 42 discoverable public URLs on https://example.com plus the local source at `./site`. Core pages are crawlable; soft-404 handling is the main risk, followed by a redirect chain and a missing canonical.
+This sample covers 42 defined public URLs on https://example.com plus the local source at `./site`. Core pages are crawlable; soft-404 handling is the main risk, followed by a redirect chain and a missing canonical. Verdict: 0 critical, 2 high, 1 medium, 1 low finding.
 
 | Severity | Count |
 |----------|-------|
@@ -33,7 +33,7 @@ This sample covers 42 discoverable public URLs on https://example.com plus the l
 
 ## Scope & coverage
 
-- **Pages / URLs inspected:** checked 42 of 42 URLs (sitemap + internal links, `robots.txt`, `sitemap.xml`).
+- **Pages / URLs inspected:** checked 42 of 42 URLs (sitemap + internal links, `robots.txt`, `sitemap.xml`; includes 3 unknown product slugs).
 - **Templates / files inspected:** 6 templates, including `includes/router.php`, `templates/pricing.php`, `.htaccess`, `routes.php`, `public/robots.txt`, `sitemap.xml`.
 - **Access used:** HTTP requests only (no Search Console or analytics access).
 - **Known gaps:** 3 URLs behind login (not public); JavaScript-rendered content on `/app/*` not rendered.
@@ -49,7 +49,8 @@ None.
 ### A07-001 — Product pages return 200 for missing slugs
 
 - **Audit category:** 07 — Technical SEO
-- **Affected page / URL:** https://example.com/product/unknown-slug — confirmed on 3 of 3 sampled unknown slugs; template serves every product slug (estimated 300 product URLs)
+- **Rule ID:** R07-SOFT404
+- **Affected page / URL:** https://example.com/product/unknown-slug — confirmed on 3 of 3 sampled unknown product slugs (all within the 42 checked URLs)
 - **File path / line:** `includes/router.php:142`
 - **Severity:** P1 — High
 - **Confidence:** Confirmed
@@ -63,6 +64,7 @@ None.
 ### A07-002 — Redirect chain on /services
 
 - **Audit category:** 07 — Technical SEO
+- **Rule ID:** R07-REDIRECT-CHAIN
 - **Affected page / URL:** https://example.com/services
 - **File path / line:** `.htaccess:28`, `routes.php:61`
 - **Severity:** P1 — High
@@ -79,6 +81,7 @@ None.
 ### A07-003 — Missing canonical on /pricing
 
 - **Audit category:** 07 — Technical SEO
+- **Rule ID:** R07-MANUAL-CANONICAL-MISSING
 - **Affected page / URL:** https://example.com/pricing?ref=nav (the template serves `/pricing` and its query-parameter variants)
 - **File path / line:** `templates/pricing.php:12`
 - **Severity:** P2 — Medium
@@ -95,6 +98,7 @@ None.
 ### A07-004 — robots.txt references legacy sitemap
 
 - **Audit category:** 07 — Technical SEO
+- **Rule ID:** R07-MANUAL-ROBOTS-LEGACY-SITEMAP
 - **Affected page / URL:** https://example.com/robots.txt
 - **File path / line:** `public/robots.txt:4`
 - **Severity:** P3 — Low

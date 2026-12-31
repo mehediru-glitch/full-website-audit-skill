@@ -24,8 +24,8 @@ export function normalizeFileForFingerprint(file) {
 
 export function locationForFingerprint(finding) {
   if (finding.urlPattern) return String(finding.urlPattern);
-  if (finding.file) return normalizeFileForFingerprint(finding.file);
   if (finding.url) return normalizeUrlForFingerprint(finding.url);
+  if (finding.file) return normalizeFileForFingerprint(finding.file);
   return '';
 }
 
