@@ -49,7 +49,7 @@ None.
 ### A07-001 — Product pages return 200 for missing slugs
 
 - **Audit category:** 07 — Technical SEO
-- **Affected page / URL:** https://example.com/product/unknown-slug (and all unknown product slugs)
+- **Affected page / URL:** https://example.com/product/unknown-slug — confirmed on 3 of 3 sampled unknown slugs; template serves every product slug (estimated 300 product URLs)
 - **File path / line:** `includes/router.php:142`
 - **Severity:** P1 — High
 - **Confidence:** Confirmed

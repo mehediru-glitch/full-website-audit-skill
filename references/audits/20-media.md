@@ -8,6 +8,8 @@
 
 Images, icons, videos, and media assets on sampled pages (per the **Sampling** rule in `references/master-rules.md`).
 
+**Source files (not URLs):** follow `references/master-rules.md` → Source files — run tools on all asset files, manually review by risk first (hero/largest and most-changed files), and report `tools: X of Y files, manual: X of Y files`.
+
 ## Check
 
 - File sizes
@@ -17,9 +19,11 @@ Images, icons, videos, and media assets on sampled pages (per the **Sampling** r
 - Responsive images (`srcset`/`sizes`, `<picture>`)
 - Lazy loading
 - Hero image priority (`fetchpriority`, preload)
+- Missing or poor alt text — check here **only when audit 04 is not being run**; report it and name owner 04
 - Broken media
 - Duplicate assets
 - Video loading behavior (poster, preload, autoplay, streaming)
+- Layout shifts caused by media — check here **only when audit 14 is not being run**; report it and name owner 14
 
 ## Owned by another audit
 

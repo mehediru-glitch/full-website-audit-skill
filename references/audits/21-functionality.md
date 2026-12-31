@@ -27,6 +27,8 @@ Test every available feature in an **authorized test environment** (test account
 
 Test normal, invalid, empty, and boundary inputs.
 
+**Scope of the GET/HEAD rule:** the crawling GET/HEAD restriction in `references/master-rules.md` applies to crawling, not to this audit. Submitting forms and state-changing actions is allowed only in an authorized test environment with test data.
+
 ## Report requirements
 
 For each issue record: reproduction steps, expected result, actual result, severity, environment/account used, and evidence.

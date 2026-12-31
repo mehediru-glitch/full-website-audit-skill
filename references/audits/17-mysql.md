@@ -10,6 +10,8 @@
 
 Database architecture and application database usage. Use read-only inspection and query analysis where authorized (`SHOW CREATE TABLE`, `SHOW INDEX`, `EXPLAIN`, slow-query log, application query inventory).
 
+**Source files (not URLs):** follow `references/master-rules.md` → Source files — run tools on all files, manually review by risk first (database access, auth, payment, largest and most-changed files), and report `tools: X of Y files, manual: X of Y files`.
+
 ## Review
 
 - Table structure

@@ -35,7 +35,7 @@ Copy the matching skeleton into the report folder (default `audit-reports/`) as 
 
 ## Scope & coverage
 
-- **Pages / URLs inspected:** checked <X> of <Y> URLs — <how sampled: all, or N per template + homepage/conversion pages>
+- **Pages / URLs inspected:** checked <X> of <Y> URLs — <how sampled: all, or N per template + homepage/conversion pages>; findings apply to the sampled URLs, wider reach stated as an estimate
 - **Templates / files inspected:** <paths>
 - **Access used:** <browser tools, GSC export, read-only DB, test account, none>
 - **Known gaps:** <pages or areas not reached, and why>

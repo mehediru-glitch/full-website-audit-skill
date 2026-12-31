@@ -16,6 +16,7 @@ Indexable website pages sampled per the **Sampling** rule in `references/master-
 - Search intent alignment
 - Keyword relevance
 - Content uniqueness
+- Image alt text — check here **only when audit 04 is not being run**; if you find it, report it and name owner 04 (otherwise 04 owns it)
 - Internal link anchors and destinations (broken links are owned by 12)
 - URL relevance
 - Open Graph metadata

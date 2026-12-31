@@ -23,6 +23,7 @@ Representative templates and important website pages (homepage, primary landing/
 
 ## Investigate
 
+- Render-blocking resources — check here **only when audit 15 is not being run**; if you find it, report it and name owner 15 (otherwise 15 owns it)
 - Hero images
 - Fonts
 - Layout shifts

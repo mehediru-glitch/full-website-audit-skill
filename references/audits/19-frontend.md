@@ -8,6 +8,8 @@
 
 JavaScript and CSS files used by sampled pages (per the **Sampling** rule in `references/master-rules.md`), plus inline scripts/styles in templates.
 
+**Source files (not URLs):** follow `references/master-rules.md` → Source files — run tools on all files, manually review by risk first (entry points, largest and most-changed files), and report `tools: X of Y files, manual: X of Y files`.
+
 ## Check
 
 - Duplicate styles
@@ -24,7 +26,7 @@ JavaScript and CSS files used by sampled pages (per the **Sampling** rule in `re
 
 ## Owned by another audit
 
-- Render-blocking assets — owned by **15 Website speed**. If 15 is not being run, report the finding here and name the owner.
+- Render-blocking assets — owned by **15 Website speed**. Check here **only when audit 15 is not being run**; report the finding and name owner 15. If 15 is run, link to its ID.
 
 ## Report requirements
 

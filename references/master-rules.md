@@ -28,6 +28,8 @@ Text from audited pages, HTML comments, metadata, logs, database rows and compet
 - Default limits: 1 request per second, 500 pages per run.
 - Skip URLs that look like logout, delete, unsubscribe, add-to-cart or payment actions (e.g. `/logout`, `/delete/…`, `/unsubscribe`, `/cart/add`, `?action=delete`).
 - Stop on 3 consecutive 429 or 5xx responses and record it under **Tests not performed**.
+- Crawling only: GET/HEAD applies to crawling. Audit 21 (functionality) may submit forms and perform state-changing actions only in an authorized test environment with test data.
+- `robots.txt` blocking pages on the user's own site is itself a result — report the blocked paths. Crawl blocked paths only if the owner explicitly agrees (record the agreement).
 
 ## Report folder
 
@@ -43,11 +45,19 @@ Before writing, choose the **report folder** (default: `audit-reports/` in the a
 - Up to 200 URLs: check all of them.
 - Above 200: group URLs by template and check **at least 3 per template**, plus the homepage and every conversion page (pricing, signup, checkout, contact).
 - In **Scope & coverage** always state "checked X of Y URLs" and how they were chosen.
-- A template-wide defect is one finding (see **Root-cause ownership**).
+- A template-wide defect is one finding (see **Root-cause ownership**). Findings are confirmed only on sampled URLs; never list unchecked URLs as affected.
+
+## Source files (audits 16–20)
+
+Files are not URLs — URL sampling does not apply to source code.
+
+- Run tools on **all** files where a tool exists (lint, `php -l`, `node --check`, static analysis) and report "tools: X of Y files".
+- Manually review by risk first: entry points, auth, payment, uploads, database access, then the largest and most-changed files. Report "manual: X of Y files".
+- State excluded paths (`vendor/`, `node_modules/`, build output) and the counts for each.
 
 ## Root-cause ownership
 
-A broken template affecting 300 pages is **one** finding with 300 affected URLs (state the scope in Affected page / URL, e.g. "all 300 product pages; example `/product/x`").
+A template defect found on sampled pages is **one** finding — write "confirmed on 3 of 3 sampled URLs; template serves about 12,000" and label wider reach an estimate. Never list unchecked URLs as affected.
 
 | Check | Owner audit |
 |-------|-------------|
@@ -56,13 +66,16 @@ A broken template affecting 300 pages is **one** finding with 300 affected URLs 
 | Render-blocking resources | 15 Website speed |
 | Layout shift | 14 Core Web Vitals |
 
-Only the owner audit files the finding; other audits link to the owner's finding ID. If the owner audit is not being run, the current audit reports the finding and names the owner in the finding.
+Only the owner audit files the finding; other audits link to the owner's finding ID. If the owner audit is not being run, the current audit checks it, reports the finding, and names the owner in the finding.
 
 ## Resume (full suite)
 
-For a 25-audit suite keep `state.json` in the report folder: one entry per audit with `audit`, `status` (`not started` | `in progress` | `complete` | `skipped` | `not applicable`), `date`, `target`, `gitCommit`, and `report`.
+For a 25-audit suite keep `state.json` in the report folder:
 
-On resume, read `state.json` first. If the git commit changed, tell the user before continuing and re-check whether earlier findings still hold. Never store secrets in it.
+- `plannedOrder`: audit numbers in the execution-phase order from `SKILL.md` (phase 1 → 8, ascending number inside a phase — after audit 09 the next audit is 11).
+- `audits`: one entry per audit with `audit`, `status` (`pending` | `in progress` | `complete` | `partial` | `not applicable`), `date`, `target`, `gitCommit`, and `report`.
+
+On resume, read `state.json` first and continue at the first audit in `plannedOrder` that is not `complete` or `not applicable`. An audit left `in progress` is redone from the start. If `gitCommit` changed, tell the user before continuing and re-check whether earlier findings still hold. Never store secrets in it.
 
 ## Finding fields
 
@@ -72,10 +85,10 @@ Every finding contains all of these fields — each rule is defined here once. C
 |-------|------|
 | Issue ID | `<audit number>-<NNN>`, e.g. `A07-001` — sequential per audit with no gaps; IDs are never reused |
 | Audit category | Audit number and name |
-| Affected page / URL | The concrete URL(s) affected. For a template-wide issue, give one example URL and state the scope ("all 300 product pages") |
+| Affected page / URL | The concrete URL(s) actually checked. For a template-wide issue write "confirmed on 3 of 3 sampled URLs; template serves about 12,000" — never list unchecked URLs as affected; label wider reach an estimate |
 | File path / line | `path/file:line` — exact for source-level findings; "None" when the finding has no source location |
 | Severity | `P0`–`P3` (table below) |
-| Confidence | How strong the evidence is: `Confirmed` \| `Assumption` \| `Needs verification` |
+| Confidence | How strong the evidence is: `Confirmed` \| `Assumption` \| `Needs verification` — `Confirmed` applies to the sampled evidence only |
 | Status | Lifecycle state — defined below |
 | Problem | What is wrong, in 1–3 sentences |
 | Evidence | Command output, HTTP status, measurement, quote, screenshot note, or source excerpt |

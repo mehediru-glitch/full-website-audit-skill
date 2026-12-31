@@ -20,6 +20,10 @@ Copy this block for every finding. Keep every field — write "None" only when a
 
 **Status values:** `Open` · `Fix approved` · `Fixed – unverified` · `Verified` · `Reopened` · `Blocked` · `Deferred / Won't fix`
 
+**Sampling and confirmation:** `Affected page / URL` lists only URLs that were actually checked, and `Confirmed` applies to that sample. For a template-wide defect write the confirmed sample and label the wider reach as an estimate — e.g. `confirmed on 3 of 3 sampled URLs; template serves about 12,000`. Never list unchecked URLs as affected.
+
+**Evidence:** when a script produced the evidence, include its path in the report folder (e.g. `evidence/crawl.json`).
+
 ## Summary table row (for Executive summary / roadmap)
 
 | ID | Severity | Title | Affected URL / file | Fix effort |

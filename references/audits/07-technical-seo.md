@@ -22,10 +22,11 @@ Inspect sampled public URLs (per the **Sampling** and **Safe crawling** rules in
 - URL structure
 - HTTPS consistency
 - Rendering and metadata (server-rendered vs client-injected)
+- `robots.txt` blocking public pages on the owner's own site — report that as a result; crawl blocked paths only if the owner explicitly agrees
 
 ## Owned by another audit
 
-- Broken links and orphan pages — owned by **12 Internal links**. If 12 is not being run, report the finding here and name the owner.
+- Broken links and orphan pages — owned by **12 Internal links**. Check here **only when audit 12 is not being run**; report the finding and name owner 12. If 12 is run, link to its ID.
 
 ## Report requirements
 

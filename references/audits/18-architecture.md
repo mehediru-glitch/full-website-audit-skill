@@ -8,6 +8,8 @@
 
 The entire backend architecture of the application.
 
+**Source files (not URLs):** follow `references/master-rules.md` → Source files — run tools on all files, manually review by risk first (entry points, auth, payment, uploads, database access, largest and most-changed files), and report `tools: X of Y files, manual: X of Y files`.
+
 ## Evaluate
 
 - Folder structure
