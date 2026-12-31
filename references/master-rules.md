@@ -13,20 +13,24 @@
 9. Distinguish confirmed issues from assumptions.
 10. Clearly identify anything not tested.
 
-## Required fields for every finding
+## Finding fields
 
-- Issue ID (for example `A07-001`: audit number + sequential counter)
-- Audit category
-- Affected page URL
-- File path and line number
-- Problem description
-- Evidence (command output, measurement, quote, screenshot note, source excerpt)
-- Severity
-- User or business impact
-- Recommended fix
-- Verification method (how to confirm the fix after it ships)
+Every finding contains all of these fields — each rule is defined here once. Copy the block from `references/finding-template.md`.
 
-Use the copyable block in `references/finding-template.md`.
+| Field | Rule |
+|-------|------|
+| Issue ID | `<audit number>-<NNN>`, e.g. `A07-001` — sequential per audit with no gaps; IDs are never reused |
+| Audit category | Audit number and name |
+| Affected page / URL | The concrete URL(s) affected. For a template-wide issue, give one example URL and state the scope ("all 300 product pages") |
+| File path / line | `path/file:line` — exact for source-level findings; "None" when the finding has no source location |
+| Severity | `P0`–`P3` (table below) |
+| Confidence | How strong the evidence is: `Confirmed` \| `Assumption` \| `Needs verification` |
+| Status | Lifecycle state — defined below |
+| Problem | What is wrong, in 1–3 sentences |
+| Evidence | Command output, HTTP status, measurement, quote, screenshot note, or source excerpt |
+| Impact | User or business impact |
+| Recommended fix | Exact, actionable change |
+| Verification method | How to confirm the fix after it ships |
 
 ## Severity levels
 
@@ -37,47 +41,15 @@ Use the copyable block in `references/finding-template.md`.
 | P2 | Medium | Noticeable quality or usability problem with a workaround |
 | P3 | Low | Minor polish, consistency, or nice-to-have improvement |
 
-## Confidence and lifecycle status
+## Status lifecycle
 
-Every finding carries two separate fields:
+**Status** values: `Open` | `Fix approved` | `Fixed – unverified` | `Verified` | `Reopened` | `Blocked` | `Deferred / Won't fix`
 
-- **Confidence:** `Confirmed` | `Assumption` | `Needs verification` — how strong the evidence is.
-- **Status:** `Open` | `Fix approved` | `Fixed – unverified` | `Verified` | `Reopened` | `Blocked` | `Deferred / Won't fix`
-
-Lifecycle: an audit creates findings as **Open**. The user approves specific findings (→ **Fix approved**). An approved fix pass (`references/fix-workflow.md`) applies and verifies them, then a re-audit marks them **Verified** (or **Reopened** if still present, **Blocked** if owner/external action is needed). Audits themselves never change code; rule 7 below applies to audit passes — an explicitly approved fix pass follows `references/fix-workflow.md`.
+An audit creates findings as **Open**. The user approves specific findings (→ **Fix approved**). An approved fix pass (`references/fix-workflow.md`) applies and verifies them, then a re-audit marks them **Verified** (or **Reopened** if still present, **Blocked** if owner/external action is needed). A finding's **Status** in the findings section and its row in the **Fix log** must agree. Rule 7 above (read-only during audits) applies to audit passes — an explicitly approved fix pass follows `references/fix-workflow.md`.
 
 ## Output location and naming
 
-Write every report to `audit-reports/` in the audited project:
-
-| Audit | File |
-|-------|------|
-| 01 UI/UX design | `audit-reports/01-ui-ux.md` |
-| 02 Branding | `audit-reports/02-branding.md` |
-| 03 Mobile | `audit-reports/03-mobile.md` |
-| 04 Accessibility | `audit-reports/04-accessibility.md` |
-| 05 User journey | `audit-reports/05-user-journey.md` |
-| 06 Conversion | `audit-reports/06-conversion.md` |
-| 07 Technical SEO | `audit-reports/07-technical-seo.md` |
-| 08 On-page SEO | `audit-reports/08-on-page-seo.md` |
-| 09 Content | `audit-reports/09-content.md` |
-| 10 AI search | `audit-reports/10-ai-search.md` |
-| 11 Search Console | `audit-reports/11-search-console.md` |
-| 12 Internal links | `audit-reports/12-internal-links.md` |
-| 13 Schema | `audit-reports/13-schema.md` |
-| 14 Core Web Vitals | `audit-reports/14-core-web-vitals.md` |
-| 15 Performance | `audit-reports/15-performance.md` |
-| 16 PHP quality | `audit-reports/16-php-quality.md` |
-| 17 MySQL | `audit-reports/17-mysql.md` |
-| 18 Architecture | `audit-reports/18-architecture.md` |
-| 19 Frontend | `audit-reports/19-frontend.md` |
-| 20 Media | `audit-reports/20-media.md` |
-| 21 Functionality | `audit-reports/21-functionality.md` |
-| 22 Browser | `audit-reports/22-browser.md` |
-| 23 Admin | `audit-reports/23-admin.md` |
-| 24 Reliability | `audit-reports/24-reliability.md` |
-| 25 Competitors | `audit-reports/25-competitors.md` |
-| Suite summary | `audit-reports/MASTER-AUDIT-SUMMARY.md` |
+Write every report to `audit-reports/` in the audited project. The exact report file per audit is the **Report file** column of the routing table in `SKILL.md` (each audit reference also declares its own `**Report file:**`). The full-suite summary is `audit-reports/MASTER-AUDIT-SUMMARY.md`.
 
 ## Report structure
 
@@ -98,4 +70,3 @@ For a full suite, `MASTER-AUDIT-SUMMARY.md` also aggregates findings across all 
 - Point to real artifacts: URL, file path + line number, command, measurement, DOM/HTML excerpt, or observed browser behavior.
 - Use actual browser rendering when browser tooling is available.
 - If a check could not be performed, say so explicitly — never substitute a guess for a measurement.
-- Label each finding as **Confirmed**, **Assumption**, or **Needs verification** where the distinction matters.

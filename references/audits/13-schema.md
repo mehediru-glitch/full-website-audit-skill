@@ -22,6 +22,8 @@ All JSON-LD and other structured-data markup across the site's public pages.
 
 Use schema types only when appropriate and supported by visible page content.
 
+**FAQPage note:** Google stopped showing FAQ rich results on 7 May 2026. `FAQPage` is still valid schema.org markup, but never report a missing `FAQPage` as a lost Google rich result — check validity only.
+
 ## Identify
 
 - Invalid properties

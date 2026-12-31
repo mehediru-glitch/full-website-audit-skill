@@ -10,7 +10,7 @@ Loading speed for every major page type, measured against actual server/page res
 
 ## Inspect
 
-- Server/PHP response time
+- Server response time (TTFB), for any stack — PHP, Node.js, Python, or static/CDN edge
 - Asset loading (waterfall/order)
 - CSS and JavaScript size
 - Image loading

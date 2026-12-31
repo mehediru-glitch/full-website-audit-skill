@@ -42,16 +42,22 @@ Copy the matching skeleton into `audit-reports/NN-slug.md` and fill every sectio
 
 ## Complete findings
 
-### P0 — Critical
+Group findings by severity in this order, using bold labels (not headings) so every finding keeps its `### A07-001 — <title>` heading from `references/finding-template.md`.
+
+**P0 — Critical**
+
 <none | findings>
 
-### P1 — High
-<findings using references/finding-template.md>
+**P1 — High**
 
-### P2 — Medium
 <findings>
 
-### P3 — Low
+**P2 — Medium**
+
+<findings>
+
+**P3 — Low**
+
 <findings>
 
 ## Tests performed

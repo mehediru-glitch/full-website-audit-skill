@@ -15,6 +15,8 @@ A 25-discipline website audit suite that also fixes what it finds. Each audit is
 
 ## Before you start
 
+**Paths:** every path written as `references/...` or `scripts/...` is relative to **this skill's folder** (the folder containing this `SKILL.md`), never to the audited project. Report paths (`audit-reports/...`) are the only ones relative to the audited project.
+
 Establish these inputs; ask only for what is missing and cannot be discovered from the project:
 
 - **Target:** source project path and public URL(s), if deployed
@@ -38,33 +40,33 @@ Run **one audit per pass** unless the user explicitly asks for the full suite. F
 
 ## Audit routing table
 
-| # | Audit | Reference file | Phase |
-|---|-------|----------------|-------|
-| 01 | UI/UX design | `references/audits/01-ui-ux.md` | 2 |
-| 02 | Branding & visual consistency | `references/audits/02-branding.md` | 2 |
-| 03 | Mobile responsiveness | `references/audits/03-mobile.md` | 2 |
-| 04 | Accessibility (WCAG 2.2 AA) | `references/audits/04-accessibility.md` | 7 |
-| 05 | User journey | `references/audits/05-user-journey.md` | 2 |
-| 06 | Conversion rate optimization | `references/audits/06-conversion.md` | 8 |
-| 07 | Technical SEO | `references/audits/07-technical-seo.md` | 3 |
-| 08 | On-page SEO | `references/audits/08-on-page-seo.md` | 3 |
-| 09 | Content quality & E-E-A-T | `references/audits/09-content.md` | 6 |
-| 10 | AI search optimization (AEO/GEO) | `references/audits/10-ai-search.md` | 8 |
-| 11 | Google Search Console | `references/audits/11-search-console.md` | 6 |
-| 12 | Internal linking & sitemap | `references/audits/12-internal-links.md` | 3 |
-| 13 | Schema & structured data | `references/audits/13-schema.md` | 6 |
-| 14 | Core Web Vitals | `references/audits/14-core-web-vitals.md` | 4 |
-| 15 | Website speed | `references/audits/15-performance.md` | 4 |
-| 16 | PHP code quality | `references/audits/16-php-quality.md` | 1 |
-| 17 | MySQL database performance | `references/audits/17-mysql.md` | 5 |
-| 18 | Backend architecture | `references/audits/18-architecture.md` | 5 |
-| 19 | JavaScript & CSS | `references/audits/19-frontend.md` | 2 |
-| 20 | Image & media optimization | `references/audits/20-media.md` | 4 |
-| 21 | Complete functionality testing | `references/audits/21-functionality.md` | 1 |
-| 22 | Cross-browser compatibility | `references/audits/22-browser.md` | 7 |
-| 23 | Admin dashboard | `references/audits/23-admin.md` | 1 |
-| 24 | Error handling & reliability | `references/audits/24-reliability.md` | 1 |
-| 25 | Competitor & business audit | `references/audits/25-competitors.md` | 8 |
+| # | Audit | Reference file | Report file | Phase |
+|---|-------|----------------|-------------|-------|
+| 01 | UI/UX design | `references/audits/01-ui-ux.md` | `audit-reports/01-ui-ux.md` | 2 |
+| 02 | Branding & visual consistency | `references/audits/02-branding.md` | `audit-reports/02-branding.md` | 2 |
+| 03 | Mobile responsiveness | `references/audits/03-mobile.md` | `audit-reports/03-mobile.md` | 2 |
+| 04 | Accessibility (WCAG 2.2 AA) | `references/audits/04-accessibility.md` | `audit-reports/04-accessibility.md` | 7 |
+| 05 | User journey | `references/audits/05-user-journey.md` | `audit-reports/05-user-journey.md` | 2 |
+| 06 | Conversion rate optimization | `references/audits/06-conversion.md` | `audit-reports/06-conversion.md` | 8 |
+| 07 | Technical SEO | `references/audits/07-technical-seo.md` | `audit-reports/07-technical-seo.md` | 3 |
+| 08 | On-page SEO | `references/audits/08-on-page-seo.md` | `audit-reports/08-on-page-seo.md` | 3 |
+| 09 | Content quality & E-E-A-T | `references/audits/09-content.md` | `audit-reports/09-content.md` | 6 |
+| 10 | AI search optimization (AEO/GEO) | `references/audits/10-ai-search.md` | `audit-reports/10-ai-search.md` | 8 |
+| 11 | Google Search Console | `references/audits/11-search-console.md` | `audit-reports/11-search-console.md` | 6 |
+| 12 | Internal linking & sitemap | `references/audits/12-internal-links.md` | `audit-reports/12-internal-links.md` | 3 |
+| 13 | Schema & structured data | `references/audits/13-schema.md` | `audit-reports/13-schema.md` | 6 |
+| 14 | Core Web Vitals | `references/audits/14-core-web-vitals.md` | `audit-reports/14-core-web-vitals.md` | 4 |
+| 15 | Website speed | `references/audits/15-performance.md` | `audit-reports/15-performance.md` | 4 |
+| 16 | PHP code quality | `references/audits/16-php-quality.md` | `audit-reports/16-php-quality.md` | 1 |
+| 17 | MySQL database performance | `references/audits/17-mysql.md` | `audit-reports/17-mysql.md` | 5 |
+| 18 | Backend architecture | `references/audits/18-architecture.md` | `audit-reports/18-architecture.md` | 5 |
+| 19 | JavaScript & CSS | `references/audits/19-frontend.md` | `audit-reports/19-frontend.md` | 2 |
+| 20 | Image & media optimization | `references/audits/20-media.md` | `audit-reports/20-media.md` | 4 |
+| 21 | Complete functionality testing | `references/audits/21-functionality.md` | `audit-reports/21-functionality.md` | 1 |
+| 22 | Cross-browser compatibility | `references/audits/22-browser.md` | `audit-reports/22-browser.md` | 7 |
+| 23 | Admin dashboard | `references/audits/23-admin.md` | `audit-reports/23-admin.md` | 1 |
+| 24 | Error handling & reliability | `references/audits/24-reliability.md` | `audit-reports/24-reliability.md` | 1 |
+| 25 | Competitor & business audit | `references/audits/25-competitors.md` | `audit-reports/25-competitors.md` | 8 |
 
 **Execution phases:** 1 Functionality, admin, PHP, reliability (critical) → 2 UI/UX, branding, mobile, journey, JS/CSS → 3 Technical SEO, on-page SEO, internal links → 4 Core Web Vitals, speed, media → 5 MySQL, architecture → 6 Content, Search Console, schema → 7 Accessibility, cross-browser → 8 Conversion, AI search, competitors (growth).
 
@@ -96,24 +98,7 @@ Triggered by requests like "fix A07-001", "apply the P1 fixes", "fix and verify"
 - Start from the skeleton in `references/report-template.md`; one finding = one entry built from `references/finding-template.md` (ID, category, URL, file:line, problem, evidence, severity, confidence, status, impact, fix, verification).
 - Severity: **P0** Critical, **P1** High, **P2** Medium, **P3** Low.
 - Full report sections: Executive summary, Scope & coverage, Complete findings, Tests performed, Tests not performed, Prioritized repair roadmap; after an approved fix pass also **Fix log**.
-- Report tree for a full suite:
-
-```
-audit-reports/
-├── 01-ui-ux.md            ├── 14-core-web-vitals.md
-├── 02-branding.md         ├── 15-performance.md
-├── 03-mobile.md           ├── 16-php-quality.md
-├── 04-accessibility.md    ├── 17-mysql.md
-├── 05-user-journey.md     ├── 18-architecture.md
-├── 06-conversion.md       ├── 19-frontend.md
-├── 07-technical-seo.md    ├── 20-media.md
-├── 08-on-page-seo.md      ├── 21-functionality.md
-├── 09-content.md          ├── 22-browser.md
-├── 10-ai-search.md        ├── 23-admin.md
-├── 11-search-console.md   ├── 24-reliability.md
-├── 12-internal-links.md   ├── 25-competitors.md
-├── 13-schema.md           └── MASTER-AUDIT-SUMMARY.md
-```
+- All reports live in `audit-reports/` in the audited project — the file name is the **Report file** column above. A full suite also writes `audit-reports/MASTER-AUDIT-SUMMARY.md`.
 
 ## When NOT to use
 

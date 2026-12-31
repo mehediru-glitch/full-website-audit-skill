@@ -17,6 +17,8 @@ Representative templates and important website pages (homepage, primary landing/
 - FCP (First Contentful Paint)
 - TBT as a laboratory diagnostic (not a Core Web Vital)
 
+**Measurement limits:** a normal Lighthouse page-load run cannot measure INP — INP requires field data or a scripted interaction (e.g. a Playwright interaction trace). TBT is only a laboratory hint; it is not INP and not a Core Web Vital.
+
 ## Investigate
 
 - Render-blocking resources

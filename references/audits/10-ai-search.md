@@ -19,7 +19,10 @@ The public website content, structured data, and crawl accessibility as they aff
 - Original information
 - Crawl accessibility (server-rendered content, robots rules for AI crawlers when stated)
 - Consistent business information across pages
-- Relevant structured data (`robots.txt`, `llms.txt`, schema presence)
+- Relevant structured data (schema.org markup tied to visible content)
+- Crawl rules: `robots.txt` rules affecting AI crawlers (informational)
+
+**Note on `llms.txt`:** it is not structured data. Google states `llms.txt` is not needed for Google Search or its AI search features. A missing `llms.txt` is informational only — never grade it above **P3** and never describe it as a ranking problem.
 
 ## Report requirements
 
