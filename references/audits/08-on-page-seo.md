@@ -1,12 +1,12 @@
 # Audit 08 — On-Page SEO
 
 **Role:** Advanced on-page SEO specialist
-**Report file:** `audit-reports/08-on-page-seo.md`
+**Report file:** `08-on-page-seo.md` in the report folder (default `audit-reports/`)
 **Read first:** `references/master-rules.md`, `references/finding-template.md`
 
 ## Scope
 
-Every indexable website page, one page per section of the report.
+Indexable website pages sampled per the **Sampling** rule in `references/master-rules.md` (report each sampled page).
 
 ## Inspect
 
@@ -16,11 +16,14 @@ Every indexable website page, one page per section of the report.
 - Search intent alignment
 - Keyword relevance
 - Content uniqueness
-- Image alt text
-- Internal links
+- Internal link anchors and destinations (broken links are owned by 12)
 - URL relevance
 - Open Graph metadata
 - Social sharing metadata (Twitter/X card, og:image)
+
+## Owned by another audit
+
+- Missing or poor image alt text — owned by **04 Accessibility**. If 04 is not being run, report the finding here and name the owner.
 
 ## Report requirements
 
@@ -30,4 +33,4 @@ Every indexable website page, one page per section of the report.
 
 ## Audit-specific limits
 
-- Read-only: do not modify code or content files.
+- Read-only: do not modify code or content files outside the report folder.

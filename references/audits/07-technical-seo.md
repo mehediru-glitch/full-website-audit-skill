@@ -1,12 +1,12 @@
 # Audit 07 — Technical SEO
 
 **Role:** Senior technical SEO specialist
-**Report file:** `audit-reports/07-technical-seo.md`
+**Report file:** `07-technical-seo.md` in the report folder (default `audit-reports/`)
 **Read first:** `references/master-rules.md`, `references/finding-template.md`
 
 ## Scope
 
-Inspect every discoverable public URL — sitemap, internal links, server routes, and rendered pages.
+Inspect sampled public URLs (per the **Sampling** and **Safe crawling** rules in `references/master-rules.md`) — sitemap, internal links, server routes, and rendered pages — plus robots.txt, sitemaps, and redirect chains discovered there.
 
 ## Inspect
 
@@ -21,9 +21,11 @@ Inspect every discoverable public URL — sitemap, internal links, server routes
 - Pagination
 - URL structure
 - HTTPS consistency
-- Broken links (internal and outbound)
-- Orphan pages
 - Rendering and metadata (server-rendered vs client-injected)
+
+## Owned by another audit
+
+- Broken links and orphan pages — owned by **12 Internal links**. If 12 is not being run, report the finding here and name the owner.
 
 ## Report requirements
 
@@ -32,4 +34,4 @@ Inspect every discoverable public URL — sitemap, internal links, server routes
 
 ## Audit-specific limits
 
-- Read-only: do not modify code, files, or server configuration.
+- Read-only: do not modify code, content files, or server configuration; only write inside the report folder.

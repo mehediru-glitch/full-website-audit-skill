@@ -1,7 +1,7 @@
 # Audit 21 — Complete Functionality Testing
 
 **Role:** Senior QA engineer
-**Report file:** `audit-reports/21-functionality.md`
+**Report file:** `21-functionality.md` in the report folder (default `audit-reports/`)
 **Read first:** `references/master-rules.md`, `references/finding-template.md`
 
 ## Scope

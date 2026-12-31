@@ -1,12 +1,12 @@
 # Audit 03 — Mobile Responsiveness
 
 **Role:** Responsive web design specialist
-**Report file:** `audit-reports/03-mobile.md`
+**Report file:** `03-mobile.md` in the report folder (default `audit-reports/`)
 **Read first:** `references/master-rules.md`, `references/finding-template.md`
 
 ## Scope
 
-Every page at these viewport widths: **320, 375, 390, 414, 768, 1024, 1280, 1440 and 1920px**. Use actual browser rendering when available (e.g. Playwright); otherwise say rendering was not available and fall back to source inspection only.
+Sampled pages (per the **Sampling** rule in `references/master-rules.md`) at these viewport widths: **320, 375, 390, 414, 768, 1024, 1280, 1440 and 1920px**. Use actual browser rendering when available (e.g. Playwright); otherwise say rendering was not available and fall back to source inspection only.
 
 ## Inspect
 

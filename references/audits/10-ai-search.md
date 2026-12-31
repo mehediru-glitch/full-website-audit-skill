@@ -1,12 +1,12 @@
 # Audit 10 — AI Search Optimization (AEO/GEO)
 
 **Role:** AI search visibility specialist
-**Report file:** `audit-reports/10-ai-search.md`
+**Report file:** `10-ai-search.md` in the report folder (default `audit-reports/`)
 **Read first:** `references/master-rules.md`, `references/finding-template.md`
 
 ## Scope
 
-The public website content, structured data, and crawl accessibility as they affect AI-powered search and answer systems (AEO — answer engine optimization, GEO — generative engine optimization).
+Public website content on sampled pages (per the **Sampling** rule in `references/master-rules.md`), structured data, and crawl accessibility as they affect AI-powered search and answer systems (AEO — answer engine optimization, GEO — generative engine optimization).
 
 ## Evaluate
 

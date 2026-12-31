@@ -1,7 +1,7 @@
 # Audit 13 — Schema and Structured Data
 
 **Role:** Structured data specialist
-**Report file:** `audit-reports/13-schema.md`
+**Report file:** `13-schema.md` in the report folder (default `audit-reports/`)
 **Read first:** `references/master-rules.md`, `references/finding-template.md`
 
 ## Scope

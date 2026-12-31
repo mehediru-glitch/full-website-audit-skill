@@ -1,12 +1,14 @@
 # Audit 04 — Accessibility (WCAG 2.2 AA)
 
 **Role:** WCAG 2.2 AA accessibility specialist
-**Report file:** `audit-reports/04-accessibility.md`
+**Report file:** `04-accessibility.md` in the report folder (default `audit-reports/`)
 **Read first:** `references/master-rules.md`, `references/finding-template.md`
 
 ## Scope
 
-All website pages and interactive components, measured against **WCAG 2.2 Level AA**.
+Sampled website pages (per the **Sampling** rule in `references/master-rules.md`) and interactive components, measured against **WCAG 2.2 Level AA**.
+
+**Owner:** missing or poor alt text — audits 08 and 20 defer to this audit (see `references/master-rules.md`, Root-cause ownership).
 
 ## Inspect
 

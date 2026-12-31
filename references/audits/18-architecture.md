@@ -1,7 +1,7 @@
 # Audit 18 — Backend Architecture
 
 **Role:** Senior software architect
-**Report file:** `audit-reports/18-architecture.md`
+**Report file:** `18-architecture.md` in the report folder (default `audit-reports/`)
 **Read first:** `references/master-rules.md`, `references/finding-template.md`
 
 ## Scope

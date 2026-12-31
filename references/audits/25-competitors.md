@@ -1,12 +1,12 @@
 # Audit 25 — Competitor and Business Audit
 
 **Role:** Senior digital business strategist
-**Report file:** `audit-reports/25-competitors.md`
+**Report file:** `25-competitors.md` in the report folder (default `audit-reports/`)
 **Read first:** `references/master-rules.md`, `references/finding-template.md`
 
 ## Scope
 
-Compare the website against relevant leading competitors in the same industry. Use current, verifiable public information and record source URLs and access dates.
+Compare the website against relevant leading competitors in the same industry. Use current, verifiable public information and record source URLs and access dates. Competitor sites: normal viewing of public pages only — no crawling or probing (see `references/master-rules.md`, Authorized targets).
 
 ## Evaluate
 

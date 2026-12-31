@@ -131,6 +131,5 @@ None.
 | Finding | Status | Change (file:line) | Verification evidence | Re-audit result |
 |---------|--------|--------------------|-----------------------|-----------------|
 | A07-001 | Verified | `includes/router.php:142` — return 404 when product lookup fails | 3 unknown slugs → `HTTP/2 404`; `php -l` pass; product tests pass | 07 re-check: 0 soft-404s |
-| A07-003 | Verified | `templates/pricing.php:12` — emit `<link rel="canonical" href="https://example.com/pricing">` | Rendered HTML now includes canonical without query params | 07 re-check: canonical OK on all pricing variants |
 | A07-002 | Blocked | — | — | Needs `.htaccess` access on production hosting |
-| A07-004 | Open | — | — | Not yet approved for fixing |
+| A07-003 | Verified | `templates/pricing.php:12` — emit `<link rel="canonical" href="https://example.com/pricing">` | Rendered HTML now includes canonical without query params | 07 re-check: canonical OK on all pricing variants |

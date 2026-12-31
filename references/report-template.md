@@ -1,6 +1,6 @@
 # Report Template
 
-Copy the matching skeleton into `audit-reports/NN-slug.md` and fill every section. Replace `<...>` placeholders; do not leave a section empty — write "None" with a reason.
+Copy the matching skeleton into the report folder (default `audit-reports/`) as `NN-slug.md` and fill every section. Replace `<...>` placeholders; do not leave a section empty — write "None" with a reason.
 
 ## Single audit report
 
@@ -35,7 +35,7 @@ Copy the matching skeleton into `audit-reports/NN-slug.md` and fill every sectio
 
 ## Scope & coverage
 
-- **Pages / URLs inspected:** <count + list or pattern>
+- **Pages / URLs inspected:** checked <X> of <Y> URLs — <how sampled: all, or N per template + homepage/conversion pages>
 - **Templates / files inspected:** <paths>
 - **Access used:** <browser tools, GSC export, read-only DB, test account, none>
 - **Known gaps:** <pages or areas not reached, and why>

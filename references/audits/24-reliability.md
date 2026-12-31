@@ -1,7 +1,7 @@
 # Audit 24 — Error Handling and Reliability
 
 **Role:** Senior application reliability engineer
-**Report file:** `audit-reports/24-reliability.md`
+**Report file:** `24-reliability.md` in the report folder (default `audit-reports/`)
 **Read first:** `references/master-rules.md`, `references/finding-template.md`
 
 ## Scope

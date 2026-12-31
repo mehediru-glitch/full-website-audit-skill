@@ -1,7 +1,7 @@
 # Audit 17 — MySQL Database Performance
 
 **Role:** Senior MySQL performance engineer
-**Report file:** `audit-reports/17-mysql.md`
+**Report file:** `17-mysql.md` in the report folder (default `audit-reports/`)
 **Read first:** `references/master-rules.md`, `references/finding-template.md`
 
 **Stack requirement:** Run only when the project uses MySQL/MariaDB. Otherwise mark **Not applicable** and state the actual database stack.

@@ -1,12 +1,12 @@
 # Audit 19 — JavaScript and CSS
 
 **Role:** Senior frontend engineering specialist
-**Report file:** `audit-reports/19-frontend.md`
+**Report file:** `19-frontend.md` in the report folder (default `audit-reports/`)
 **Read first:** `references/master-rules.md`, `references/finding-template.md`
 
 ## Scope
 
-All JavaScript and CSS files, plus inline scripts/styles in templates.
+JavaScript and CSS files used by sampled pages (per the **Sampling** rule in `references/master-rules.md`), plus inline scripts/styles in templates.
 
 ## Check
 
@@ -19,9 +19,12 @@ All JavaScript and CSS files, plus inline scripts/styles in templates.
 - Broken event handlers
 - Layout inconsistencies
 - Browser compatibility
-- Render-blocking assets
 - Bundle size
 - Component reusability
+
+## Owned by another audit
+
+- Render-blocking assets — owned by **15 Website speed**. If 15 is not being run, report the finding here and name the owner.
 
 ## Report requirements
 

@@ -1,7 +1,7 @@
 # Audit 22 — Cross-Browser Compatibility
 
 **Role:** Cross-browser QA specialist
-**Report file:** `audit-reports/22-browser.md`
+**Report file:** `22-browser.md` in the report folder (default `audit-reports/`)
 **Read first:** `references/master-rules.md`, `references/finding-template.md`
 
 ## Scope

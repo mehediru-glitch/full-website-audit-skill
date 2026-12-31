@@ -1,12 +1,14 @@
 # Audit 14 — Core Web Vitals
 
 **Role:** Web performance specialist
-**Report file:** `audit-reports/14-core-web-vitals.md`
+**Report file:** `14-core-web-vitals.md` in the report folder (default `audit-reports/`)
 **Read first:** `references/master-rules.md`, `references/finding-template.md`
 
 ## Scope
 
-Representative templates and important website pages (homepage, primary landing/service pages, content template, app/tool pages). Measure real pages with available tools (e.g. Lighthouse, Playwright, CrUX/field data if provided).
+Representative templates and important website pages (homepage, primary landing/service pages, content template, app/tool pages) chosen per the **Sampling** rule in `references/master-rules.md`. Measure real pages with available tools (e.g. Lighthouse, Playwright, CrUX/field data if provided).
+
+**Owner:** layout shift (CLS) — audit 20 defers to this audit.
 
 ## Measure
 
@@ -21,13 +23,16 @@ Representative templates and important website pages (homepage, primary landing/
 
 ## Investigate
 
-- Render-blocking resources
 - Hero images
 - Fonts
 - Layout shifts
 - Long JavaScript tasks
 - Server response time
 - Third-party scripts
+
+## Owned by another audit
+
+- Render-blocking resources — owned by **15 Website speed**. If 15 is not being run, report the finding here and name the owner.
 
 ## Report requirements
 

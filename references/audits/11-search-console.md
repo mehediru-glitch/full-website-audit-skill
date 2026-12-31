@@ -1,7 +1,7 @@
 # Audit 11 — Google Search Console
 
 **Role:** Google Search Console specialist
-**Report file:** `audit-reports/11-search-console.md`
+**Report file:** `11-search-console.md` in the report folder (default `audit-reports/`)
 **Read first:** `references/master-rules.md`, `references/finding-template.md`
 
 ## Scope

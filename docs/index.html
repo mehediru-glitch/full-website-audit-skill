@@ -55,7 +55,7 @@
     <div class="grid">
       <div class="card"><h3>25 disciplines</h3><p>UI/UX to MySQL performance to competitor analysis — one skill instead of 25 prompt packs.</p></div>
       <div class="card"><h3>Evidence over opinion</h3><p>Every finding cites file:line or a real measurement, graded P0–P3, with impact, fix and verification method.</p></div>
-      <div class="card"><h3>Read-only audits</h3><p>Reports go to <code>audit-reports/</code>. Code is never touched during an audit pass.</p></div>
+      <div class="card"><h3>Read-only audits</h3><p>Reports go to a safe report folder (default <code>audit-reports/</code>). Code is never touched during an audit pass.</p></div>
       <div class="card"><h3>Approval-gated fixes</h3><p>You pick findings by ID or severity. A separate pass patches minimally, verifies, logs and re-audits.</p></div>
       <div class="card"><h3>Honest coverage</h3><p>Untested areas and missing access are listed explicitly — never guessed or fabricated.</p></div>
       <div class="card"><h3>Safe on real projects</h3><p>No secrets in reports, no destructive production tests, external blockers marked Blocked with next step.</p></div>
@@ -77,19 +77,19 @@
       <div class="card"><span class="n">05</span><h3>User journey</h3><p>Landing, discovery, signup, core feature, results, contact, return.</p></div>
       <div class="card"><span class="n">06</span><h3>Conversion (CRO)</h3><p>CTAs, trust signals, pricing clarity, form friction, social proof.</p></div>
       <div class="card"><span class="n">07</span><h3>Technical SEO</h3><p>Status codes, crawl/index, canonicals, robots.txt, sitemaps, redirects.</p></div>
-      <div class="card"><span class="n">08</span><h3>On-page SEO</h3><p>Titles, descriptions, headings, intent, alt text, OG/Twitter metadata.</p></div>
+      <div class="card"><span class="n">08</span><h3>On-page SEO</h3><p>Titles, descriptions, headings, intent, OG/Twitter metadata.</p></div>
       <div class="card"><span class="n">09</span><h3>Content &amp; E-E-A-T</h3><p>Accuracy, originality, thin/duplicate content, trust, credibility.</p></div>
       <div class="card"><span class="n">10</span><h3>AI search (AEO/GEO)</h3><p>Entity clarity, direct answers, question coverage, attribution.</p></div>
       <div class="card"><span class="n">11</span><h3>Search Console</h3><p>Indexing, clicks, CTR, position trends, sitemap errors, CWV report.</p></div>
       <div class="card"><span class="n">12</span><h3>Internal links &amp; sitemap</h3><p>Link graph, orphans, broken/redirected links, anchors, breadcrumbs.</p></div>
       <div class="card"><span class="n">13</span><h3>Schema &amp; structured data</h3><p>JSON-LD validation across Organization, Article, Product, FAQ and more.</p></div>
       <div class="card"><span class="n">14</span><h3>Core Web Vitals</h3><p>LCP, INP, CLS, TTFB, FCP, TBT — field vs lab separated.</p></div>
-      <div class="card"><span class="n">15</span><h3>Website speed</h3><p>Server time, assets, caching, compression, fonts, third parties.</p></div>
+      <div class="card"><span class="n">15</span><h3>Website speed</h3><p>Server time, render-blocking assets, caching, compression, fonts, third parties.</p></div>
       <div class="card"><span class="n">16</span><h3>PHP code quality</h3><p>Duplication, dead code, warnings, complexity, maintainability.</p></div>
       <div class="card"><span class="n">17</span><h3>MySQL performance</h3><p>Schema, indexes, slow queries, N+1, pagination, transactions.</p></div>
       <div class="card"><span class="n">18</span><h3>Backend architecture</h3><p>Routing, controllers, models, services, config, integrations.</p></div>
       <div class="card"><span class="n">19</span><h3>JavaScript &amp; CSS</h3><p>Duplicate/unused code, specificity, console errors, bundle size.</p></div>
-      <div class="card"><span class="n">20</span><h3>Image &amp; media</h3><p>Sizes, formats, responsive images, lazy loading, alt text, CLS.</p></div>
+      <div class="card"><span class="n">20</span><h3>Image &amp; media</h3><p>Sizes, formats, responsive images, lazy loading, video loading.</p></div>
       <div class="card"><span class="n">21</span><h3>Functionality testing</h3><p>Forms, auth, uploads, pagination, admin — normal, invalid, boundary.</p></div>
       <div class="card"><span class="n">22</span><h3>Cross-browser</h3><p>Chrome, Firefox, Edge, Safari, mobile — layout, forms, JS, media.</p></div>
       <div class="card"><span class="n">23</span><h3>Admin dashboard</h3><p>Usability, CRUD flows, validation, filters, reporting, data accuracy.</p></div>
@@ -103,7 +103,7 @@
     <p style="margin:0 0 14px"><b>Not sure where to start?</b> Ask “Is my site okay?” for the fast start — 21 functionality → 07 technical SEO → 03 mobile → 04 accessibility — or name a concern and the skill picks the matching audit.</p>
     <ol class="steps">
       <li><b>Audit</b> — one discipline per pass, whole project inspected, evidence captured.</li>
-      <li><b>Report</b> — written to <code>audit-reports/NN-slug.md</code> with P0–P3 findings, coverage and tests not performed.</li>
+      <li><b>Report</b> — written to the report folder (default <code>audit-reports/</code>) as <code>NN-slug.md</code>, with P0–P3 findings, coverage and tests not performed.</li>
       <li><b>Approve</b> — you pick findings by ID, severity or audit scope.</li>
       <li><b>Fix</b> — smallest change per finding; external blockers marked Blocked, not attempted.</li>
       <li><b>Verify &amp; re-audit</b> — verification method + project lint/tests, fix log updated, affected scope re-checked.</li>

@@ -1,16 +1,19 @@
 # Audit 15 — Website Speed
 
 **Role:** Senior web performance engineer
-**Report file:** `audit-reports/15-performance.md`
+**Report file:** `15-performance.md` in the report folder (default `audit-reports/`)
 **Read first:** `references/master-rules.md`, `references/finding-template.md`
 
 ## Scope
 
-Loading speed for every major page type, measured against actual server/page responses where available.
+Loading speed for sampled pages of every major page type (per the **Sampling** rule in `references/master-rules.md`), measured against actual server/page responses where available.
+
+**Owner:** render-blocking resources — audits 14 and 19 defer to this audit.
 
 ## Inspect
 
 - Server response time (TTFB), for any stack — PHP, Node.js, Python, or static/CDN edge
+- Render-blocking resources (CSS/JS blocking first paint)
 - Asset loading (waterfall/order)
 - CSS and JavaScript size
 - Image loading
