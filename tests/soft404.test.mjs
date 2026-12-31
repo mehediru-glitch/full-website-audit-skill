@@ -43,9 +43,14 @@ test('soft404 detects catch-all 200 pages and redirects to the homepage', async 
     assert.equal(productFinding.ruleId, 'R07-SOFT404');
     assert.equal(productFinding.fingerprint, 'R07-SOFT404::/product/:id');
     assert.equal(productFinding.reason, 'returns-200');
+    assert.equal(productFinding.firstStatus, 200);
+    assert.match(productFinding.finalUrl, /\/product\//);
     const categoryFinding = data.findings.find((f) => f.urlPattern === '/category/:slug');
     assert.ok(categoryFinding);
     assert.equal(categoryFinding.reason, 'redirects-to-homepage');
+    assert.equal(categoryFinding.firstStatus, 302);
+    assert.match(categoryFinding.finalUrl, /\/(\?.*)?$/);
+    assert.match(run.stdout, /likely soft 404/i);
     // deterministic seed: same tokens on a second run
     const out2 = makeTempDir();
     const run2 = await runNode([scriptPath('soft404.mjs'), server.url + '/', '--out', out, '--delay', '0', '--seed', '7']);
@@ -94,6 +99,70 @@ test('soft404 reports no findings on a clean site and works without crawl.json',
     assert.match(refused.stderr, /Refusing to write inside a public web root/);
   } finally {
     await server.close();
+  }
+});
+
+test('soft404 uses redirects-to-other-page with first status and final URL, and refuses 5xx robots.txt', async () => {
+  const server = await startServer((req, res, { pathname }) => {
+    if (pathname === '/robots.txt') {
+      res.writeHead(404);
+      res.end();
+      return;
+    }
+    if (pathname === '/') {
+      sendHtml(res, '<html><body><a href="/item/1">item</a></body></html>');
+      return;
+    }
+    if (pathname === '/item/1') {
+      sendHtml(res, '<html><body><h1>Item</h1></body></html>');
+      return;
+    }
+    if (pathname.startsWith('/item/')) {
+      sendRedirect(res, '/listing/?type=item', 301);
+      return;
+    }
+    if (pathname === '/listing/') {
+      sendHtml(res, '<html><body><h1>Listing</h1></body></html>');
+      return;
+    }
+    sendHtml(res, 'missing', { status: 404 });
+  });
+  const out = makeTempDir();
+  try {
+    await runNode([scriptPath('crawl.mjs'), server.url + '/', '--out', out, '--delay', '0']).catch(() => {});
+    const run = await runNode([scriptPath('soft404.mjs'), server.url + '/', '--out', out, '--delay', '0']);
+    assert.equal(run.code, 1, run.stderr);
+    assert.match(run.stdout, /likely soft 404/i);
+    const data = readJson(join(out, 'soft404.json'));
+    const item = data.findings.find((f) => f.urlPattern === '/item/:id');
+    assert.ok(item, 'item pattern should be a likely soft 404: ' + JSON.stringify(data.findings));
+    assert.equal(item.reason, 'redirects-to-other-page');
+    assert.equal(item.firstStatus, 301);
+    assert.match(item.finalUrl, /\/listing\/\?type=item$/);
+    const probe = data.patterns.find((p) => p.pattern === '/item/:id').probes.find((p) => p.reason);
+    assert.equal(probe.firstStatus, 301);
+    assert.equal(probe.status, 200);
+    assert.match(probe.finalUrl, /\/listing\/\?type=item$/);
+  } finally {
+    await server.close();
+  }
+
+  const down = await startServer((req, res, { pathname }) => {
+    if (pathname === '/robots.txt') {
+      res.writeHead(502, { 'content-type': 'text/plain' });
+      res.end('bad gateway');
+      return;
+    }
+    sendHtml(res, '<html><body>should not be requested</body></html>');
+  });
+  const outDown = makeTempDir();
+  try {
+    const res = await runNode([scriptPath('soft404.mjs'), down.url + '/', '--out', outDown, '--delay', '0']);
+    assert.equal(res.code, 2, 'soft404 must exit 2 when robots.txt is 5xx');
+    assert.match(res.stderr, /robots\.txt/i);
+    assert.deepEqual(down.requests.map((r) => r.url), ['/robots.txt']);
+  } finally {
+    await down.close();
   }
 });
 

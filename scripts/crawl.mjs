@@ -81,6 +81,27 @@ export async function crawl({ start, settings }) {
     throw new UsageError(`Refused: unsafe URL pattern (logout/delete/cart/payment etc.): ${maskUrl(requestedUrl)}`);
   }
 
+  const loadRobots = async (origin) => {
+    const url = origin + '/robots.txt';
+    const res = await requestOnce(url, { timeoutMs: settings.timeoutMs, maxBytes: settings.maxBytes });
+    if (res.error) {
+      throw new Error(`robots.txt unavailable (${res.error}) at ${url} — refusing to crawl (robots.txt must be readable).`);
+    }
+    if (res.status >= 500) {
+      throw new Error(`robots.txt returned HTTP ${res.status} at ${url} — refusing to crawl (5xx, timeout or network error means do not crawl).`);
+    }
+    if (res.status >= 400) {
+      return { url, status: res.status, exists: false, robots: parseRobots(''), res };
+    }
+    if (res.status >= 200 && res.status < 300 && res.buffer) {
+      return { url, status: res.status, exists: true, robots: parseRobots(res.buffer.toString('utf8')), res };
+    }
+    throw new Error(`robots.txt returned unexpected HTTP ${res.status} at ${url} — refusing to crawl.`);
+  };
+
+  // robots.txt is checked before any page request. 4xx = no restrictions; 5xx/timeout/network = do not crawl.
+  let robotsState = await loadRobots(start.origin);
+
   // Resolve the start URL first: same-domain variants (http/https, www/non-www) are followed and recorded.
   const prefetched = new Map();
   const startChain = [];
@@ -138,16 +159,12 @@ export async function crawl({ start, settings }) {
   const crawlOrigin = finalStart.origin;
   const sameSiteHref = (href) => isSameSiteVariant(href, startFinalKey);
 
-  // robots.txt (on the final origin)
-  const robotsUrl = crawlOrigin + '/robots.txt';
-  const robotsRes = await requestOnce(robotsUrl, { timeoutMs: settings.timeoutMs, maxBytes: settings.maxBytes });
-  let robots;
-  const robotsStatus = robotsRes.status ?? null;
-  if (!robotsRes.error && robotsRes.status === 200 && robotsRes.buffer) {
-    robots = parseRobots(robotsRes.buffer.toString('utf8'));
-  } else {
-    robots = parseRobots('');
-  }
+  // If the start redirect changed origin (http/https or www/non-www), re-read robots.txt on the final origin.
+  if (crawlOrigin !== start.origin) robotsState = await loadRobots(crawlOrigin);
+  const robotsUrl = robotsState.url;
+  const robots = robotsState.robots;
+  const robotsStatus = robotsState.status;
+  const robotsRes = robotsState.res;
 
   // sitemaps (from the final origin)
   const sitemapCandidates = [...robots.sitemaps, crawlOrigin + '/sitemap.xml'];
@@ -443,7 +460,7 @@ export async function crawl({ start, settings }) {
     robots: {
       url: maskUrl(robotsUrl),
       status: robotsStatus,
-      exists: robotsStatus === 200 && !robotsRes.error,
+      exists: robotsState.exists,
       crawlDelay: robots.crawlDelay,
       sitemaps: robots.sitemaps.map((u) => maskUrl(u)).sort(),
       blockedOwnSiteUrls: blockedOwnSite,

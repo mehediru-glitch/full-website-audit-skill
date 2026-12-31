@@ -27,8 +27,10 @@ Options:
 Behaviour:
   - Uses <out>/crawl.json to derive URL path patterns when present; otherwise inspects the start page
   - Requests 2 deterministic missing URLs per path pattern
-  - Reports HTTP 200 responses and redirects that end at the homepage as soft-404 findings
+  - Reports "likely soft 404" findings: returns-200, redirects-to-homepage, redirects-to-other-page
+    (the search engine makes the final decision). Redirects report the first status and final URL.
   - Writes <out>/soft404.json; never requests logout/delete/cart/payment URLs
+  - robots.txt: 4xx means no restrictions; 5xx/timeout/network error exits 2 without probing
 
 Exit codes: 0 = no soft-404s, 1 = soft-404s found (or stopped early), 2 = could not run
 `;
@@ -216,23 +218,38 @@ async function main() {
   }
 
   const origin = start.origin;
+  const robotsUrl = origin + '/robots.txt';
+  let robotsRes;
+  try {
+    robotsRes = await requestOnce(robotsUrl, { timeoutMs: settings.timeoutMs, maxBytes: settings.maxBytes });
+  } catch (err) {
+    process.stderr.write(`soft404: robots.txt unavailable at ${robotsUrl}: ${err.message} — refusing to crawl.\n`);
+    return EXIT.ERROR;
+  }
+  if (robotsRes.error) {
+    process.stderr.write(`soft404: robots.txt unavailable (${robotsRes.error}) at ${robotsUrl} — refusing to crawl (robots.txt must be readable).\n`);
+    return EXIT.ERROR;
+  }
+  if (robotsRes.status >= 500) {
+    process.stderr.write(`soft404: robots.txt returned HTTP ${robotsRes.status} at ${robotsUrl} — refusing to crawl (5xx, timeout or network error means do not crawl).\n`);
+    return EXIT.ERROR;
+  }
+  let robots;
+  if (robotsRes.status >= 400) {
+    robots = parseRobots('');
+  } else if (robotsRes.status >= 200 && robotsRes.status < 300 && robotsRes.buffer) {
+    robots = parseRobots(robotsRes.buffer.toString('utf8'));
+  } else {
+    process.stderr.write(`soft404: robots.txt returned unexpected HTTP ${robotsRes.status} at ${robotsUrl} — refusing to crawl.\n`);
+    return EXIT.ERROR;
+  }
+
   let discovered;
   try {
     discovered = await discoverPatterns(start.href.replace(/#.*$/, ''), settings.out, settings.timeoutMs);
   } catch (err) {
     process.stderr.write(`soft404: ${err.message}\n`);
     return EXIT.ERROR;
-  }
-
-  let robots;
-  try {
-    const robotsRes = await requestOnce(origin + '/robots.txt', { timeoutMs: settings.timeoutMs, maxBytes: settings.maxBytes });
-    robots =
-      !robotsRes.error && robotsRes.status === 200 && robotsRes.buffer
-        ? parseRobots(robotsRes.buffer.toString('utf8'))
-        : parseRobots('');
-  } catch {
-    robots = parseRobots('');
   }
 
   const patternResults = [];
@@ -261,6 +278,7 @@ async function main() {
         probes.push({
           url: maskUrl(probeUrl),
           status: null,
+          firstStatus: null,
           error: null,
           reason: null,
           skipped: skipReason,
@@ -272,6 +290,7 @@ async function main() {
       probesRequested++;
       let current = probeUrl;
       let status = null;
+      let firstStatus = null;
       let error = null;
       let homepageRedirect = false;
       const chain = [];
@@ -283,6 +302,7 @@ async function main() {
           error = res.error;
           break;
         }
+        if (firstStatus === null) firstStatus = res.status;
         status = res.status;
         if (res.status === 429 || res.status >= 500) consecutiveErrors++;
         else consecutiveErrors = 0;
@@ -311,11 +331,15 @@ async function main() {
         break;
       }
       let reason = null;
-      if (homepageRedirect) reason = 'redirects-to-homepage';
-      else if (status === 200) reason = 'returns-200';
+      if (!error) {
+        if (homepageRedirect) reason = 'redirects-to-homepage';
+        else if (chain.length > 0 && status === 200) reason = 'redirects-to-other-page';
+        else if (status === 200) reason = 'returns-200';
+      }
       const probe = {
         url: maskUrl(probeUrl),
         status,
+        firstStatus,
         error,
         reason,
         skipped: null,
@@ -332,13 +356,23 @@ async function main() {
     patternResults.push({ pattern, probes });
     const matched = probes.filter((p) => p.reason);
     if (matched.length > 0) {
+      const first = matched[0];
       findings.push({
         ruleId: RULE_IDS.soft404,
+        label: 'likely soft 404',
         fingerprint: `${RULE_IDS.soft404}::${pattern}`,
         urlPattern: pattern,
-        reason: matched[0].reason,
-        probes: matched.map((p) => ({ url: p.url, status: p.status, reason: p.reason })),
-        severity: matched[0].reason === 'returns-200' ? 'P2' : 'P1',
+        reason: first.reason,
+        firstStatus: first.firstStatus,
+        finalUrl: first.finalUrl,
+        probes: matched.map((p) => ({
+          url: p.url,
+          status: p.status,
+          firstStatus: p.firstStatus,
+          finalUrl: p.finalUrl,
+          reason: p.reason,
+        })),
+        severity: first.reason === 'redirects-to-homepage' ? 'P1' : 'P2',
       });
     }
   }
@@ -348,6 +382,7 @@ async function main() {
     version: VERSION,
     generatedAt: utcNow(),
     url: maskUrl(start.href),
+    findingLabel: 'likely soft 404',
     settings: {
       delayMs: settings.delayMs,
       timeoutMs: settings.timeoutMs,
@@ -373,7 +408,7 @@ async function main() {
     return EXIT.ERROR;
   }
   process.stdout.write(
-    `soft404: ${patternResults.length} pattern(s), ${evidence.summary.probesRequested} probe(s), ${findings.length} soft-404 pattern(s) -> ${outPath}\n`
+    `soft404: ${patternResults.length} pattern(s), ${evidence.summary.probesRequested} probe(s), ${findings.length} likely soft 404 pattern(s) -> ${outPath}\n`
   );
   return findings.length > 0 || stoppedReason ? EXIT.PROBLEMS : EXIT.OK;
 }

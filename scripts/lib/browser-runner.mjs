@@ -1,3 +1,5 @@
+import { maskUrl } from './safety.mjs';
+
 export async function withBrowser(playwright, launchOptions, fn) {
   const browser = await playwright.chromium.launch(launchOptions);
   try {
@@ -87,10 +89,10 @@ function collectErrors(page) {
   });
   page.on('requestfailed', (req) => {
     const failure = req.failure();
-    state.failedRequests.push({ url: req.url(), error: (failure && failure.errorText) || 'requestfailed' });
+    state.failedRequests.push({ url: maskUrl(req.url()), error: (failure && failure.errorText) || 'requestfailed' });
   });
   page.on('response', (res) => {
-    if (res.status() >= 400) state.httpErrors.push({ url: res.url(), status: res.status() });
+    if (res.status() >= 400) state.httpErrors.push({ url: maskUrl(res.url()), status: res.status() });
   });
   return state;
 }

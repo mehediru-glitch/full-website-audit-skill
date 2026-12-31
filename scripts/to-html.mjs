@@ -49,19 +49,67 @@ function linkifyEscaped(escaped) {
 }
 
 function renderInline(text) {
-  const escaped = escapeHtml(text);
-  const withLinks = linkifyEscaped(escaped);
-  return withLinks.replace(/`([^`]+)`/g, '<code>$1</code>');
+  return String(text ?? '')
+    .split(/(`[^`]+`)/g)
+    .map((part) => {
+      if (part.length >= 2 && part.startsWith('`') && part.endsWith('`')) {
+        return `<code>${escapeHtml(part.slice(1, -1))}</code>`;
+      }
+      return linkifyEscaped(escapeHtml(part));
+    })
+    .join('');
 }
 
-function renderLines(text) {
-  return String(text || '')
-    .split(/\r?\n/)
-    .map((l) => l.trim())
-    .filter(Boolean)
-    .map((l) => l.replace(/^[-*]\s+/, ''))
-    .map((l) => `<div class="line">${renderInline(l)}</div>`)
-    .join('\n');
+function splitTableRow(line) {
+  let row = line.trim();
+  if (row.startsWith('|')) row = row.slice(1);
+  if (row.endsWith('|')) row = row.slice(0, -1);
+  return row.split('|').map((c) => c.trim());
+}
+
+function isTableSeparator(line) {
+  const cells = splitTableRow(line);
+  return cells.length > 0 && cells.every((c) => /^:?-{3,}:?$/.test(c));
+}
+
+function renderTable(block) {
+  const rows = block.map((l) => splitTableRow(l));
+  const header = rows[0];
+  const body = rows.slice(2);
+  const headHtml = header.map((c) => `<th>${renderInline(c)}</th>`).join('');
+  const bodyHtml = body
+    .map((cells) => `<tr>${cells.map((c) => `<td>${renderInline(c)}</td>`).join('')}</tr>`)
+    .join('');
+  return `<div class="table-wrap"><table><thead><tr>${headHtml}</tr></thead><tbody>${bodyHtml}</tbody></table></div>`;
+}
+
+function renderBlocks(text) {
+  const lines = String(text || '').split(/\r?\n/);
+  const out = [];
+  let i = 0;
+  while (i < lines.length) {
+    const line = lines[i].trim();
+    if (!line) {
+      i++;
+      continue;
+    }
+    if (line.startsWith('|')) {
+      const block = [];
+      while (i < lines.length && lines[i].trim().startsWith('|')) {
+        block.push(lines[i]);
+        i++;
+      }
+      if (block.length >= 2 && isTableSeparator(block[1])) {
+        out.push(renderTable(block));
+      } else {
+        for (const l of block) out.push(`<div class="line">${renderInline(l.trim())}</div>`);
+      }
+      continue;
+    }
+    out.push(`<div class="line">${renderInline(line.replace(/^[-*]\s+/, ''))}</div>`);
+    i++;
+  }
+  return out.join('\n');
 }
 
 function sectionText(markdown, headings, name) {
@@ -170,13 +218,13 @@ export function buildHtml(folder) {
       .map(([sev, n]) => `<span class="${severityRowClass(sev)}">${sev}: ${n}</span>`)
       .join(' ')}
   </div>
-  ${r.executive ? `<div class="block"><h3>Summary</h3><div dir="auto">${renderLines(r.executive)}</div></div>` : ''}
-  <div class="block"><h3>Coverage</h3><div dir="auto">${r.scope ? renderLines(r.scope) : '<p class="muted">Not stated.</p>'}</div></div>
+  ${r.executive ? `<div class="block"><h3>Summary</h3><div dir="auto">${renderBlocks(r.executive)}</div></div>` : ''}
+  <div class="block"><h3>Coverage</h3><div dir="auto">${r.scope ? renderBlocks(r.scope) : '<p class="muted">Not stated.</p>'}</div></div>
   <div class="block"><h3>Findings</h3>${findingsHtml}</div>
-  <div class="block"><h3>Fixes</h3>${fixBlocks || '<p class="muted">None.</p>'}${r.fixLog ? `<div class="fixlog" dir="auto">${renderLines(r.fixLog)}</div>` : ''}</div>
-  <div class="block"><h3>Tests performed</h3><div dir="auto">${r.testsPerformed ? renderLines(r.testsPerformed) : '<p class="muted">None.</p>'}</div></div>
-  <div class="block"><h3>Tests not performed</h3><div dir="auto">${r.testsNotPerformed ? renderLines(r.testsNotPerformed) : '<p class="muted">None listed.</p>'}</div></div>
-  ${r.roadmap ? `<div class="block"><h3>Repair roadmap</h3><div dir="auto">${renderLines(r.roadmap)}</div></div>` : ''}
+  <div class="block"><h3>Fixes</h3>${fixBlocks || '<p class="muted">None.</p>'}${r.fixLog ? `<div class="fixlog" dir="auto">${renderBlocks(r.fixLog)}</div>` : ''}</div>
+  <div class="block"><h3>Tests performed</h3><div dir="auto">${r.testsPerformed ? renderBlocks(r.testsPerformed) : '<p class="muted">None.</p>'}</div></div>
+  <div class="block"><h3>Tests not performed</h3><div dir="auto">${r.testsNotPerformed ? renderBlocks(r.testsNotPerformed) : '<p class="muted">None listed.</p>'}</div></div>
+  ${r.roadmap ? `<div class="block"><h3>Repair roadmap</h3><div dir="auto">${renderBlocks(r.roadmap)}</div></div>` : ''}
 </section>`;
     })
     .join('\n');
@@ -224,6 +272,11 @@ export function buildHtml(folder) {
   .fix:first-of-type { border-top:0; }
   .fixlog { margin-top:12px; font-size:14px; }
   .line { padding:2px 0; overflow-wrap:anywhere; }
+  .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; margin: 10px 0; }
+  .table-wrap table { border-collapse: collapse; width: max-content; min-width: 100%; font-size: 14px; }
+  .table-wrap th, .table-wrap td { border:1px solid var(--line); padding:6px 8px; text-align:left; vertical-align:top; }
+  .table-wrap th { background: var(--bg); }
+  .table-wrap td { overflow-wrap:anywhere; }
   footer { color:var(--muted); font-size:13px; margin-top:32px; }
   @media (max-width: 640px) {
     .wrap { padding: 16px 12px 32px; }
@@ -237,6 +290,9 @@ export function buildHtml(folder) {
     .wrap { max-width: none; padding: 0; }
     .report { border: 0; padding: 0; margin-bottom: 18px; page-break-inside: avoid; }
     .finding { page-break-inside: avoid; border-color:#999; }
+    .table-wrap { overflow: visible; }
+    .table-wrap table { width: 100%; font-size: 9pt; }
+    .table-wrap tr { page-break-inside: avoid; }
     a { color: #000; text-decoration: underline; }
     .sev { border:1px solid #999; background:#fff !important; color:#000 !important; }
   }

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { scriptPath, runNode, makeTempDir, repoRoot } from './helpers.mjs';
+import { scriptPath, runNode, makeTempDir, repoRoot, startServer, sendHtml, readJson } from './helpers.mjs';
 import { summarizeLighthouseRuns } from '../scripts/lib/lighthouse-summary.mjs';
 import { findToolPackage } from '../scripts/lib/tools.mjs';
 
@@ -72,8 +72,34 @@ test(
   'lighthouse.mjs real run (requires lighthouse installed)',
   { skip: lighthousePkg ? false : 'lighthouse is not installed (optional tool; set FWA_TOOLS_DIR to a tools folder)' },
   async () => {
+    const server = await startServer((req, res, { pathname }) => {
+      if (pathname === '/') {
+        sendHtml(
+          res,
+          '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Lighthouse test</title></head><body><main><h1>Lighthouse test</h1><p>Hello world.</p></main></body></html>'
+        );
+        return;
+      }
+      res.writeHead(404);
+      res.end();
+    });
     const out = makeTempDir();
-    const result = await runNode([scriptPath('lighthouse.mjs'), 'https://example.com/', '--out', out, '--tools', process.env.FWA_TOOLS_DIR]);
-    assert.ok([0, 1].includes(result.code), result.stderr);
+    try {
+      const result = await runNode(
+        [scriptPath('lighthouse.mjs'), server.url + '/', '--out', out, '--tools', process.env.FWA_TOOLS_DIR || ''],
+        { env: { FWA_TOOLS_DIR: process.env.FWA_TOOLS_DIR || '' }, timeoutMs: 300000 }
+      );
+      assert.ok([0, 1].includes(result.code), result.stderr + '\n' + result.stdout);
+      assert.match(result.stdout, /lighthouse: /);
+      const data = readJson(join(out, 'lighthouse.json'));
+      assert.equal(data.labData, true);
+      assert.equal(data.runs.length, 3);
+      assert.ok(data.meta.lighthouseVersion, 'lighthouse version recorded');
+      assert.ok(data.summary.metrics.lcpMs && typeof data.summary.metrics.lcpMs.median === 'number');
+      assert.equal('inp' in data.summary.metrics, false, 'INP must never be reported');
+      assert.ok(data.runs.some((r) => r.ok === true), 'at least one real run completed');
+    } finally {
+      await server.close();
+    }
   }
 );

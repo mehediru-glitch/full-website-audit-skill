@@ -49,7 +49,7 @@ export function unsafeUrlReason(urlString) {
 }
 
 const SENSITIVE_QUERY_KEY =
-  /^(?:token|access[_-]?token|refresh[_-]?token|id[_-]?token|api[_-]?key|apikey|key|password|passwd|pwd|secret|email|e-?mail|mail|phone|tel|telephone|mobile|session|sessionid|session_id|sid|auth|authorization|jwt|code)$/i;
+  /^(?:token|access[_-]?token|refresh[_-]?token|id[_-]?token|api[_-]?key|apikey|key|password|passwd|pwd|secret|email|e-?mail|mail|phone|tel|telephone|mobile|session|sessionid|session_id|sid|auth|authorization|jwt|code|user|user[_-]?id|userid|uid|account[_-]?id|account|customer[_-]?id|member[_-]?id|conversation[_-]?id|chat[_-]?id|device[_-]?id)$/i;
 
 export function maskUrl(urlString) {
   if (typeof urlString !== 'string') return urlString;

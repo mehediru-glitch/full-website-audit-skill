@@ -142,14 +142,19 @@ test(
   }
 );
 
-test('browser audit records console errors', { skip: browserSkip }, async () => {
-  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Console page</title></head><body><h1>Console</h1><script>console.error('boom from page');</script></body></html>`;
+test('browser audit records console errors and masks sensitive query values in failed URLs', { skip: browserSkip }, async () => {
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Console page</title></head><body><h1>Console</h1><img src="/missing.png?user_id=u12345secret&token=tokensecret99" alt="x"><script>console.error('boom from page');</script></body></html>`;
   const { browser, data } = await runBrowserOnPage(html, '/console');
   assert.equal(browser.code, 1, browser.stderr);
   const page = data.pages[0];
   const messages = Object.values(page.viewports).flatMap((vp) => vp.consoleErrors || []);
   assert.ok(messages.some((m) => m.includes('boom from page')), 'console error captured: ' + JSON.stringify(messages));
   assert.ok(data.summary.consoleErrorViewports > 0);
+  const serialized = JSON.stringify(data);
+  assert.ok(!serialized.includes('u12345secret'), 'user_id query value must be masked');
+  assert.ok(!serialized.includes('tokensecret99'), 'token query value must be masked');
+  assert.ok(serialized.includes('user_id=***'));
+  assert.ok(serialized.includes('token=***'));
 });
 
 test('browser audit compares raw vs rendered title, canonical, h1 and link count', { skip: browserSkip }, async () => {
@@ -170,10 +175,11 @@ test('browser audit compares raw vs rendered title, canonical, h1 and link count
 });
 
 test('browser audit clean page exits 0 without false alarms', { skip: browserSkip }, async () => {
-  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Clean</title><link rel="canonical" href="/clean"></head><body><h1>Clean</h1><a href="#top" style="display:inline-block;width:30px;height:30px">ok</a></body></html>`;
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Clean</title><link rel="canonical" href="/clean"></head><body><main><h1>Clean</h1><a href="#top" style="display:inline-block;width:30px;height:30px">ok</a></main></body></html>`;
   const { browser, data } = await runBrowserOnPage(html, '/clean');
   assert.equal(browser.code, 0, browser.stderr + '\n' + JSON.stringify(data.summary));
   assert.equal(data.summary.problemPages, 0);
+  assert.equal(data.summary.axeViolations, 0);
   assert.equal(data.summary.overflowViewports, 0);
   assert.equal(data.pages[0].viewports['320'].differences.length, 0);
   assert.equal(data.pages[0].viewports['320'].smallTargets.length, 0);

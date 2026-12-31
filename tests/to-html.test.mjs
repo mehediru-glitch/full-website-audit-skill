@@ -65,6 +65,32 @@ test('to-html builds one escaped, self-contained HTML report', async () => {
   assert.ok(html.includes('P2'));
 });
 
+test('to-html renders Markdown tables as real scrollable HTML tables with escaped cells', async () => {
+  const folder = makeTempDir();
+  const table = `
+| URL | Severity | Problem |
+|-----|----------|---------|
+| \`https://example.com/a\` | P1 | Bold <script>alert(9)</script> and [bad](javascript:alert(8)) |
+| https://example.com/b | P2 | https://example.org/ok link |
+`;
+  const content = SAMPLE.replace('## Tests performed\n\n- Crawled sitemap + internal links (42 URLs), checked status codes and canonical tags.', `## Tests performed\n${table}`);
+  writeFileSync(join(folder, '07-technical-seo.md'), content, 'utf8');
+  const out = join(folder, 'out.html');
+  const result = await runNode([scriptPath('to-html.mjs'), folder, '--out', out]);
+  assert.equal(result.code, 0, result.stderr);
+  const html = readFileSync(out, 'utf8');
+  assert.ok(html.includes('<div class="table-wrap">'));
+  assert.ok(/<table>\s*<thead><tr><th>URL<\/th><th>Severity<\/th><th>Problem<\/th><\/tr><\/thead>/.test(html));
+  assert.ok(html.includes('<td><code>https://example.com/a</code></td>'));
+  assert.ok(html.includes('Bold &lt;script&gt;alert(9)&lt;/script&gt;'));
+  assert.ok(!/<script\b/i.test(html));
+  assert.ok(!/href\s*=\s*["']javascript:/i.test(html));
+  assert.ok(html.includes('<td><a href="https://example.com/b" rel="noopener noreferrer">https://example.com/b</a></td>'));
+  assert.ok(html.includes('<a href="https://example.org/ok" rel="noopener noreferrer">https://example.org/ok</a>'));
+  assert.ok(html.includes('.table-wrap { overflow-x: auto;'));
+  assert.ok(html.includes('@media print'));
+});
+
 test('to-html uses the default output name, handles empty folders, and supports --help', async () => {
   const folder = makeTempDir();
   const empty = await runNode([scriptPath('to-html.mjs'), folder]);

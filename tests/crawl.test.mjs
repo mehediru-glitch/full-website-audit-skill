@@ -519,6 +519,81 @@ test('HTML base href, template content and charset (header or meta)', async () =
   }
 });
 
+test('robots.txt: 4xx allows crawling; 5xx or timeout exits 2 before crawling any page', async () => {
+  const make = (robotsHandler) =>
+    startServer(async (req, res, { pathname }) => {
+      if (pathname === '/robots.txt') {
+        await robotsHandler(req, res);
+        return;
+      }
+      if (pathname === '/') {
+        sendHtml(res, '<html><body><h1>Home</h1></body></html>');
+        return;
+      }
+      res.writeHead(404);
+      res.end();
+    });
+
+  const notFound = await make((req, res) => {
+    res.writeHead(404, { 'content-type': 'text/plain' });
+    res.end('no robots');
+  });
+  const out404 = makeTempDir();
+  try {
+    const res = await runNode([scriptPath('crawl.mjs'), notFound.url + '/', '--out', out404, '--delay', '0']);
+    assert.equal(res.code, 0, res.stderr);
+    const data = readJson(join(out404, 'crawl.json'));
+    assert.equal(data.robots.exists, false);
+    assert.equal(data.pages.length, 1);
+  } finally {
+    await notFound.close();
+  }
+
+  const serverError = await make((req, res) => {
+    res.writeHead(503, { 'content-type': 'text/plain' });
+    res.end('down');
+  });
+  const out5xx = makeTempDir();
+  try {
+    const res = await runNode([scriptPath('crawl.mjs'), serverError.url + '/', '--out', out5xx, '--delay', '0']);
+    assert.equal(res.code, 2, '5xx robots.txt must exit 2');
+    assert.match(res.stderr, /robots\.txt/i);
+    assert.match(res.stderr, /5\d\d|unavailable|refusing|do not crawl/i);
+    assert.deepEqual(serverError.requests.map((r) => r.url), ['/robots.txt'], 'must not crawl any page');
+    assert.equal(existsSync(join(out5xx, 'crawl.json')), false);
+  } finally {
+    await serverError.close();
+  }
+
+  const slowRobots = await make(async (req, res) => {
+    await sleep(2500);
+    res.writeHead(200, { 'content-type': 'text/plain' });
+    res.end('User-agent: *\nAllow: /\n');
+  });
+  const outTimeout = makeTempDir();
+  try {
+    const res = await runNode([scriptPath('crawl.mjs'), slowRobots.url + '/', '--out', outTimeout, '--delay', '0', '--timeout', '300']);
+    assert.equal(res.code, 2, 'robots.txt timeout must exit 2');
+    assert.match(res.stderr, /robots\.txt/i);
+    assert.deepEqual(slowRobots.requests.map((r) => r.url), ['/robots.txt'], 'must not crawl any page');
+  } finally {
+    await slowRobots.close();
+  }
+
+  const networkFail = await make((req, res) => {
+    res.destroy();
+  });
+  const outNet = makeTempDir();
+  try {
+    const res = await runNode([scriptPath('crawl.mjs'), networkFail.url + '/', '--out', outNet, '--delay', '0']);
+    assert.equal(res.code, 2, 'robots.txt network error must exit 2');
+    assert.match(res.stderr, /robots\.txt/i);
+    assert.equal(networkFail.requests.some((r) => r.url === '/'), false, 'must not crawl any page');
+  } finally {
+    await networkFail.close();
+  }
+});
+
 test('crawl exits 0 on a clean site and 1 for linked 404, redirect loop and invalid JSON-LD', async () => {
   async function runWith(handler) {
     const server = await startServer(handler);

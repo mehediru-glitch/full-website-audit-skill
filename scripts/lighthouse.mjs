@@ -116,6 +116,14 @@ async function main() {
   }
   process.env.CHROME_PATH = browser.path;
 
+  const chromeLauncher = loadToolPackage('chrome-launcher', { toolsDir: settings.toolsDir });
+  if (!chromeLauncher || !chromeLauncher.mod || !chromeLauncher.mod.launch) {
+    process.stderr.write(
+      missingToolMessage('chrome-launcher', 'launching installed Chrome/Edge for Lighthouse (comes with lighthouse)') + '\n'
+    );
+    return EXIT.ERROR;
+  }
+
   const runLighthouse = lighthousePkg.mod.default || lighthousePkg.mod;
   const url = start.href;
   const runs = [];
@@ -126,19 +134,41 @@ async function main() {
     onlyCategories: ['performance'],
     formFactor: 'mobile',
   };
-  for (let i = 1; i <= 3; i++) {
+  let launcher = null;
+  try {
     try {
-      const result = await runLighthouse(url, { ...flags });
-      if (!result || !result.lhr) throw new Error('lighthouse returned no lhr');
-      if (!firstLhr) firstLhr = result.lhr;
-      runs.push({
-        run: i,
-        ok: true,
-        metrics: extractMetricsFromLhr(result.lhr),
-        fetchTime: result.lhr.fetchTime || null,
+      launcher = await chromeLauncher.mod.launch({
+        chromePath: browser.path,
+        chromeFlags: ['--headless=new', '--disable-gpu', '--no-first-run', '--no-default-browser-check'],
       });
     } catch (err) {
-      runs.push({ run: i, ok: false, error: String((err && err.message) || err).slice(0, 300) });
+      const message = `Chrome launch failed: ${String((err && err.message) || err).slice(0, 240)}`;
+      for (let i = 1; i <= 3; i++) runs.push({ run: i, ok: false, error: message });
+    }
+    if (launcher) {
+      for (let i = 1; i <= 3; i++) {
+        try {
+          const result = await runLighthouse(url, { ...flags, port: launcher.port });
+          if (!result || !result.lhr) throw new Error('lighthouse returned no lhr');
+          if (!firstLhr) firstLhr = result.lhr;
+          runs.push({
+            run: i,
+            ok: true,
+            metrics: extractMetricsFromLhr(result.lhr),
+            fetchTime: result.lhr.fetchTime || null,
+          });
+        } catch (err) {
+          runs.push({ run: i, ok: false, error: String((err && err.message) || err).slice(0, 300) });
+        }
+      }
+    }
+  } finally {
+    if (launcher) {
+      try {
+        await launcher.kill();
+      } catch {
+        /* already closed */
+      }
     }
   }
 
