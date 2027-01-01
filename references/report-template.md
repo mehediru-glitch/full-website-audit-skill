@@ -81,6 +81,15 @@ Group findings by severity in this order, using bold labels (not headings) so ev
 | Finding | Status | Change (file:line) | Verification evidence | Re-audit result |
 |---------|--------|--------------------|-----------------------|-----------------|
 | <ID> | <Verified / Fixed – unverified / Blocked / Reopened> | <change> | <evidence> | <result> |
+
+## Candidate decisions
+
+<!-- Only when analyze.mjs produced candidates-<NN>.json. Every candidate must appear as a finding above or in this table with a reason. -->
+
+| Fingerprint | Decision | Reason |
+|-------------|----------|--------|
+| <R07-...::/pattern> | rejected | <why this candidate is not a finding> |
+| <R07-...::/pattern> | severity changed <default> -> <new> | <why the severity changed> |
 ```
 
 ## Full-suite summary (`audit-reports/MASTER-AUDIT-SUMMARY.md`)

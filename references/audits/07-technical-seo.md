@@ -1,51 +1,66 @@
 # Audit 07 — Technical SEO
 
-**Role:** Senior technical SEO specialist
 **Report file:** `07-technical-seo.md` in the report folder (default `audit-reports/`)
-**Read first:** `references/master-rules.md`, `references/finding-template.md`
+**Read first:** `references/master-rules.md`, `references/finding-template.md`, `references/rules.json` (`R07-*` rules)
 
-## Run first (optional script, Node.js 20+)
+## Applies when / Not applicable when
 
-From the skill folder (or prefix the skill path):
+Applies when the target has at least one authorized public or staging HTTP(S) URL and a crawlable HTML/HTTP surface. Not applicable when there is no HTTP endpoint (offline docs, mobile-only package, internal system you may not test), or the owner has not authorized crawling. Mark it **Not applicable** and state why instead of inventing checks.
+
+## Inputs needed
+
+- Authorized URL (owner-owned or test-authorized) and the source path when templates or routing are relevant.
+- Crawl budget: default 500 pages; for large sites use a smaller cap (for example `--max-pages 50` or the owner's limit).
+- Robots.txt and sitemap URLs (discovered automatically; no credentials needed).
+- Evidence folder (`audit-reports/evidence/`), read-only after collection.
+
+## Run
+
+From the skill folder, with the report folder chosen outside any public web root:
 
 ```
-node scripts/crawl.mjs <url> --out <report folder>/evidence
-node scripts/soft404.mjs <url> --out <report folder>/evidence
+node scripts/crawl.mjs <url> --out <report folder>/evidence --max-pages 300
+node scripts/soft404.mjs <url> --out <report folder>/evidence --max-pages 300
+node scripts/analyze.mjs <report folder>/evidence --audit 07 --out <report folder>/evidence
 ```
 
-Read `evidence/crawl.json` (statuses, redirect chains, canonical, meta robots, X-Robots-Tag, robots.txt, sitemaps, orphan comparison, JSON-LD parse errors) and `evidence/soft404.json` (R07-SOFT404 probes). Cite the evidence file in each finding. Check a script's `--help` first if options are unclear.
+`crawl.mjs` checks robots.txt first: 4xx = no restrictions; 5xx, timeout or network error exits 2 and **does not crawl**. `soft404.mjs` probes 2 missing URLs per path pattern and records **likely soft 404** reasons (`returns-200`, `redirects-to-homepage`, `redirects-to-other-page`) with first status and final URL. `analyze.mjs` writes `candidates-07.json`; every candidate must become a finding or be listed in a Candidate decisions table with a reason (rejected / severity changed) — never silently drop one.
 
-**Fallback without Node:** fetch status codes, redirect chains and headers with your HTTP tool; read `robots.txt` and the sitemap manually; request 2 random missing URLs per path pattern; inspect rendered HTML source. Record the missing script under **Tests not performed**.
+**Manual fallback (Node missing):** request sampled URLs with your HTTP client; record status, redirects, headers, robots.txt and sitemap; probe two missing URLs per pattern; inspect `X-Robots-Tag`, meta robots and canonical in raw HTML. Record skipped scripts under **Tests not performed**.
 
-## Scope
+## Checks
 
-Inspect sampled public URLs (per the **Sampling** and **Safe crawling** rules in `references/master-rules.md`) — sitemap, internal links, server routes, and rendered pages — plus robots.txt, sitemaps, and redirect chains discovered there.
+| Rule ID | Check | How to measure | Fails when | Severity | Scripted, Manual or Judgment |
+|---|---|---|---|---|---|
+| R07-SOFT404 | Missing URLs return 200/redirect (likely soft 404) | `soft404.mjs` probes per pattern; read `soft404.json` findings (reason, firstStatus, finalUrl) | `findings[]` non-empty | P2 | Scripted |
+| R07-REDIRECT-CHAIN | Redirect chain longer than one hop | `crawl.json` pages[].redirectChain | length > 1 | P2 | Scripted |
+| R07-REDIRECT-LOOP | Redirect loop or over redirect limit | `crawl.json` pages[].redirectLoop | `true` | P1 | Scripted |
+| R07-REDIRECT-OFFSITE | Redirect to another host | `crawl.json` pages[].redirectOffsite | recorded non-null | P2 | Scripted |
+| R07-STATUS-4XX | Crawled URL returns 4xx | `crawl.json` pages[].status | 400–499 | P2 | Scripted |
+| R07-STATUS-5XX | Crawled URL returns 5xx or request fails | `crawl.json` pages[].status / error | ≥500 or error set | P1 | Scripted |
+| R07-ROBOTS-BLOCKS-SELF | robots.txt blocks pages on the owner's site | `crawl.json` robots.blockedOwnSiteUrls | non-empty | P2 | Scripted |
+| R07-SITEMAP-ERROR | Sitemap fetch/parse error | `crawl.json` sitemaps.errors | non-empty | P2 | Scripted |
+| R07-MANUAL-HREFLANG | Hreflang absolute, self-referencing, reciprocal | Compare `pages[].html.hreflang` across alternate pages or source | any annotation broken | P2 | Manual |
 
-## Inspect
+Also inspect raw HTML for canonical/robots/hreflang conflicts and rendered-content coverage (see audit 08 `R08-RENDERED-DIFF`).
 
-- HTTP status codes
-- Crawlability
-- Indexability (meta robots, X-Robots-Tag, noindex)
-- Canonical URLs
-- Robots.txt
-- XML sitemaps
-- Redirect chains and loops
-- Duplicate URLs (trailing slash, case, parameters, host variants)
-- Pagination
-- URL structure
-- HTTPS consistency
-- Rendering and metadata (server-rendered vs client-injected)
-- `robots.txt` blocking public pages on the owner's own site — report that as a result; crawl blocked paths only if the owner explicitly agrees
+## False positives
+
+Catch-all routes can be intentional (redirect to a listing may be a deliberate fallback); the search engine makes the final soft-404 decision. Multi-hop redirects can be intentional http/https/www canonicalisation; offsite redirects may be planned migrations. 4xx may be intentional removal (410) or login protection; 5xx may be transient. robots.txt may target admin/cart/search paths and does not reliably keep pages out of Search. Sitemap 404 is ignored. Hreflang is unnecessary on single-language sites; Google ignores non-reciprocal tags. A sampled crawl cannot prove site-wide absence.
 
 ## Owned by another audit
 
-- Broken links and orphan pages — owned by **12 Internal links**. Check here **only when audit 12 is not being run**; report the finding and name owner 12. If 12 is run, link to its ID.
+- Broken links and orphan pages — owned by **12 Internal links** (`R12-*`).
+- Missing/poor alt text — owned by **04 Accessibility**.
+- Render-blocking resources — owned by **15 Website speed**; layout shift — owned by **14 Core Web Vitals**.
+- If an owner audit is not run, check its item manually and name the owner; do not duplicate findings across audits.
 
-## Report requirements
+## Sources
 
-- Report affected URLs, evidence (status code, header, HTML excerpt, command output), SEO impact, priority, and exact recommended fixes.
-- Note any URLs that could not be fetched or rendered.
+Official documentation opened and checked 2027-01-01:
 
-## Audit-specific limits
-
-- Read-only: do not modify code, content files, or server configuration; only write inside the report folder.
+- https://developers.google.com/search/docs/crawling-indexing/http-network-errors
+- https://developers.google.com/search/docs/crawling-indexing/301-redirects
+- https://developers.google.com/search/docs/crawling-indexing/robots/intro
+- https://developers.google.com/search/docs/crawling-indexing/sitemaps/overview
+- https://developers.google.com/search/docs/specialty/international/localized-versions

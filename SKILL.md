@@ -51,7 +51,10 @@ Helpers live in `scripts/` (relative to this skill folder) and write JSON eviden
 - `node scripts/crawl.mjs <url> --out <report folder>/evidence` — status codes, redirect chains, titles/descriptions/canonicals/robots, headings, lang/hreflang, internal links, click depth, images without `alt`, JSON-LD parse errors, Open Graph, headers, TTFB, robots.txt, sitemaps and orphan comparison (JavaScript is not executed).
 - `node scripts/soft404.mjs <url> --out <report folder>/evidence` — probes missing URLs per path pattern (reuses `crawl.json` when present).
 - `node scripts/validate-report.mjs <report.md>` — validates sections, fields, counts, IDs, statuses and likely secrets.
+- `node scripts/analyze.mjs <evidence folder> --audit <NN> --out <report folder>/evidence [--decisions <file>]` — applies `references/rules.json` to saved evidence only (no network requests); writes `candidates-NN.json` with pass/fail/not applicable/not tested per rule and template-grouped candidate findings (ruleId, fingerprint, checkedUrls, failingUrls, evidenceFile, evidenceField, defaultSeverity, severity, confidence). Every candidate must become a finding or be rejected/severity-changed with a recorded reason (use `--decisions`; never silently drop a candidate). Missing evidence is **not tested**, never pass.
+- `node scripts/report-to-json.mjs <report.md> [--out <file.json>]` — converts a valid report to `NN-slug.json` (matches `references/finding.schema.json`; includes checked URLs/files/patterns) for `diff-reports.mjs`.
 - `node scripts/diff-reports.mjs <old.json> <new.json>` — new / no longer found / unchanged / regressed findings by fingerprint.
+- `node scripts/generate-rule-ids.mjs --check` — verifies `references/rule-ids.md` is generated from `references/rules.json` (the single source of truth for rule IDs, sources, dates and default severities).
 - `node scripts/browser.mjs <url> --out <report folder>/evidence [--tools <tools folder>]` — optional Playwright: overflow px + causing element at audit-03 viewports, targets under 24×24 (review), console errors, failed requests, raw vs rendered title/canonical/h1/link count, axe-core when installed, screenshots (may contain private data). Uses crawl.json for page sampling.
 - `node scripts/lighthouse.mjs <url> --out <report folder>/evidence [--tools <tools folder>]` — optional Lighthouse: 3 sequential runs, lab median/min/max for LCP, CLS, TBT, FCP, TTFB, versions/device settings; >20% spread = unstable; never INP; failed runs stay failed.
 - `node scripts/to-html.mjs <report folder> --out <file.html>` — self-contained client HTML report (escaped, no JavaScript needed, no external requests, print/mobile friendly, RTL/Bangla-safe).
@@ -121,7 +124,8 @@ Triggered by requests like "fix A07-001", "apply the P1 fixes", "fix and verify"
 
 ## Report format
 
-- Start from the skeleton in `references/report-template.md`; one finding = one entry built from `references/finding-template.md` (ID, category, URL, file:line, problem, evidence, severity, confidence, status, impact, fix, verification).
+- Start from the skeleton in `references/report-template.md`; one finding = one entry built from `references/finding-template.md` (ID, category, Rule ID, URL, file:line, problem, evidence, severity, confidence, status, impact, fix, verification).
+- When `analyze.mjs` produced `candidates-NN.json`, every candidate must appear as a finding or in the **Candidate decisions** table with a reason (rejected, or severity changed from→to) — never silently drop a candidate.
 - Severity: **P0** Critical, **P1** High, **P2** Medium, **P3** Low.
 - Full report sections: Executive summary, Scope & coverage, Complete findings, Tests performed, Tests not performed, Prioritized repair roadmap; after an approved fix pass also **Fix log**.
 - All reports live in the report folder (default `audit-reports/`) — the file name is the **Report file** column above. A full suite also writes `MASTER-AUDIT-SUMMARY.md` in the report folder and keeps `state.json` there.
