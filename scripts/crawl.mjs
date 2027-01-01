@@ -1,4 +1,5 @@
 #!/usr/bin/env node
+import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { DEFAULTS, EXIT, VERSION } from './lib/constants.mjs';
 import { UsageError, parseArgs, parsePositiveInt, wantsHelp } from './lib/args.mjs';
@@ -21,6 +22,9 @@ Options:
   --max-pages <n>           Maximum pages to fetch (default: ${DEFAULTS.maxPages})
   --timeout <ms>            Per-request timeout in ms (default: ${DEFAULTS.timeoutMs})
   --max-bytes <n>           Max page size in bytes (default: ${DEFAULTS.maxBytes})
+  --urls <file>             Seed-only crawl in file order: one URL per line (or JSON array), # comments allowed.
+                            Only the start URL and these URLs are fetched (no link discovery); same-site,
+                            robots.txt and unsafe-URL rules still apply. Use for a repeatable template sample.
   --allow-public-out        Allow --out inside public_html/www/htdocs/public (only with owner agreement)
   --allow-robots-blocked    Crawl robots.txt-blocked paths on the owner's site (only with explicit owner agreement)
   --help                    Show this help
@@ -45,9 +49,53 @@ function stripHash(href) {
   return u.href;
 }
 
+function readUrlsFile(file) {
+  let text;
+  try {
+    text = readFileSync(file, 'utf8');
+  } catch (err) {
+    throw new UsageError(`Could not read --urls file: ${err.message}`);
+  }
+  let rawList;
+  const trimmed = text.trim();
+  if (trimmed.startsWith('[')) {
+    try {
+      rawList = JSON.parse(trimmed);
+    } catch {
+      throw new UsageError('--urls file is not a valid JSON array or newline-separated URL list');
+    }
+    if (!Array.isArray(rawList)) throw new UsageError('--urls JSON file must contain an array of URLs');
+  } else {
+    rawList = trimmed
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter((line) => line && !line.startsWith('#'));
+  }
+  const urls = [];
+  const seen = new Set();
+  for (const item of rawList) {
+    if (typeof item !== 'string' || !item.trim()) throw new UsageError('--urls file contains an empty or non-string URL');
+    let parsed;
+    try {
+      parsed = new URL(item.trim());
+    } catch {
+      throw new UsageError(`--urls file contains an invalid URL: ${item}`);
+    }
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+      throw new UsageError(`--urls file contains a non-http(s) URL: ${item}`);
+    }
+    const key = stripHash(parsed.href);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    urls.push(key);
+  }
+  if (urls.length === 0) throw new UsageError('--urls file contains no URLs');
+  return urls;
+}
+
 function parseCrawlArgs(argv) {
   const { positional, options } = parseArgs(argv, {
-    value: ['--out', '--delay', '--max-pages', '--timeout', '--max-bytes'],
+    value: ['--out', '--delay', '--max-pages', '--timeout', '--max-bytes', '--urls'],
     flags: ['--allow-public-out', '--allow-robots-blocked'],
   });
   if (positional.length !== 1) throw new UsageError('Expected exactly one URL');
@@ -66,6 +114,7 @@ function parseCrawlArgs(argv) {
     maxPages: options['--max-pages'] !== undefined ? parsePositiveInt(options['--max-pages'], '--max-pages') : DEFAULTS.maxPages,
     timeoutMs: options['--timeout'] !== undefined ? parsePositiveInt(options['--timeout'], '--timeout') : DEFAULTS.timeoutMs,
     maxBytes: options['--max-bytes'] !== undefined ? parsePositiveInt(options['--max-bytes'], '--max-bytes') : DEFAULTS.maxBytes,
+    urls: options['--urls'] ? readUrlsFile(options['--urls']) : null,
     allowPublicOut: !!options['--allow-public-out'],
     allowRobotsBlocked: !!options['--allow-robots-blocked'],
   };
@@ -214,6 +263,14 @@ export async function crawl({ start, settings }) {
 
   visited.add(startFinalKey);
   if (checkGate(startFinalKey)) queue.push({ url: startFinalKey, depth: 0 });
+  const seedOnly = Array.isArray(settings.urls) && settings.urls.length > 0;
+  if (seedOnly) {
+    for (const seedUrl of settings.urls) {
+      if (seedUrl === startFinalKey || visited.has(seedUrl)) continue;
+      visited.add(seedUrl);
+      if (checkGate(seedUrl)) queue.push({ url: seedUrl, depth: 1 });
+    }
+  }
   if (startRedirect && startChain.length > 0) {
     const lastHop = startChain[startChain.length - 1];
     if (!startOffsite && !startLoop) noteInternalRedirect(lastHop.url, lastHop.location, lastHop.status);
@@ -358,6 +415,7 @@ export async function crawl({ start, settings }) {
         }
         if (visited.has(hrefKey)) continue;
         visited.add(hrefKey);
+        if (seedOnly) continue;
         if (checkGate(hrefKey)) queue.push({ url: hrefKey, depth: item.depth + 1 });
       }
 
@@ -411,7 +469,7 @@ export async function crawl({ start, settings }) {
     .filter((u) => !crawledKeys.has(u))
     .sort()
     .map((u) => maskUrl(u));
-  const orphanMode = limitReached || stoppedReason ? 'possible' : 'definite';
+  const orphanMode = limitReached || stoppedReason || seedOnly ? 'possible' : 'definite';
 
   const skipped = [...skippedMap.values()].sort((a, b) => (a.url + a.reason).localeCompare(b.url + b.reason));
   const blockedOwnSite = [...robotsBlocked.values()].sort();
@@ -443,6 +501,8 @@ export async function crawl({ start, settings }) {
       maxPages: settings.maxPages,
       timeoutMs: settings.timeoutMs,
       maxBytes: settings.maxBytes,
+      seededUrls: seedOnly ? settings.urls.length : 0,
+      seedOnly,
       allowRobotsBlocked: settings.allowRobotsBlocked,
       sameHostOnly: true,
       robotsRespected: !settings.allowRobotsBlocked,
@@ -451,6 +511,7 @@ export async function crawl({ start, settings }) {
       pagesCrawled: pages.length,
       limitReached,
       stoppedReason,
+      seededUrls: seedOnly ? settings.urls.length : 0,
       javascriptExecuted: false,
       skippedCount: skipped.length,
       robotsBlockedOwnSiteCount: blockedOwnSite.length,

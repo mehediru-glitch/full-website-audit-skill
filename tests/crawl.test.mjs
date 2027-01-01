@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import zlib from 'node:zlib';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { scriptPath, startServer, sendHtml, sendRedirect, runNode, makeTempDir, readJson, stripTimeFields } from './helpers.mjs';
 import { hasPublicRootSegment } from '../scripts/lib/safety.mjs';
@@ -641,4 +641,85 @@ test('crawl exits 0 on a clean site and 1 for linked 404, redirect loop and inva
   });
   assert.equal(onlyJsonLd.result.code, 1);
   assert.equal(onlyJsonLd.data.pages[0].html.jsonLdErrors.length, 1);
+});
+
+test('--urls <file> crawls only the deterministic seed list in order and skips link discovery', async () => {
+  const server = await startServer((req, res, { pathname }) => {
+    if (pathname === '/robots.txt') {
+      res.writeHead(404);
+      res.end();
+      return;
+    }
+    const pages = { '/': 'Home', '/a': 'A', '/b': 'B', '/c': 'C', '/unlisted': 'Unlisted' };
+    if (pathname in pages) {
+      const links = pathname === '/' ? '<a href="/unlisted">unlisted</a>' : '';
+      sendHtml(res, `<html><head><title>${pages[pathname]}</title></head><body><h1>${pages[pathname]}</h1>${links}</body></html>`);
+      return;
+    }
+    res.writeHead(404);
+    res.end();
+  });
+  const out = makeTempDir();
+  const urlsFile = join(makeTempDir(), 'seed-urls.txt');
+  const content = [
+    '# repeatable stratified sample',
+    server.url + '/',
+    server.url + '/b',
+    server.url + '/a',
+    server.url + '/b',
+    '',
+  ].join('\n');
+  writeFileSync(urlsFile, content, 'utf8');
+  try {
+    const result = await runNode([
+      scriptPath('crawl.mjs'),
+      server.url + '/',
+      '--out',
+      out,
+      '--delay',
+      '0',
+      '--max-pages',
+      '10',
+      '--urls',
+      urlsFile,
+    ]);
+    assert.equal(result.code, 0, result.stderr + '\n' + result.stdout);
+    const data = readJson(join(out, 'crawl.json'));
+    assert.deepEqual(
+      data.pages.map((p) => new URL(p.url).pathname),
+      ['/', '/b', '/a'],
+      'start URL first, then seed URLs in file order, duplicates removed, linked /unlisted not discovered'
+    );
+    assert.deepEqual(data.pages[0].html.internalLinks, [server.url + '/unlisted'], 'internal links are still recorded');
+    assert.equal(data.settings.seedOnly, true);
+    assert.equal(data.settings.seededUrls, 3);
+    assert.equal(data.summary.seededUrls, 3);
+    assert.equal(data.orphanComparison.mode, 'possible', 'seeded sample cannot prove orphanhood');
+
+    const out2 = makeTempDir();
+    const again = await runNode([
+      scriptPath('crawl.mjs'),
+      server.url + '/',
+      '--out',
+      out2,
+      '--delay',
+      '0',
+      '--max-pages',
+      '10',
+      '--urls',
+      urlsFile,
+    ]);
+    assert.equal(again.code, 0, again.stderr);
+    assert.deepEqual(stripTimeFields(data), stripTimeFields(readJson(join(out2, 'crawl.json'))), 'selection is repeatable');
+    assert.equal(server.requests.filter((r) => r.url === '/unlisted').length, 0, 'unlisted page is never requested');
+  } finally {
+    await server.close();
+  }
+
+  const badDir = makeTempDir();
+  const badFile = join(badDir, 'bad.txt');
+  writeFileSync(badFile, 'not a url\n', 'utf8');
+  const bad = await runNode([scriptPath('crawl.mjs'), server.url + '/', '--out', makeTempDir(), '--urls', badFile]);
+  assert.equal(bad.code, 2);
+  assert.match(bad.stderr, /invalid URL/i);
 });
