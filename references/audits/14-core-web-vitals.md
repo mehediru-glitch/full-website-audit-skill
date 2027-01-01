@@ -10,7 +10,7 @@
 node scripts/lighthouse.mjs <url> --out <report folder>/evidence [--tools <tools folder>]
 ```
 
-`evidence/lighthouse.json` holds 3 sequential runs (lab data only): median/min/max for LCP, CLS, TBT, FCP and TTFB, versions and device settings; runs differing >20% are marked **unstable**; failed runs stay failed. INP is never reported there — INP needs field data or a scripted interaction. Missing package exits 2 with the install command — ask the owner first; never download a browser. **Fallback:** use your own Lighthouse/Playwright run with the same 3-run median/min/max and stability rule, or record INP/field data as not measured under **Tests not performed**.
+`evidence/lighthouse.json` holds 3 sequential runs (5 when the first 3 are unstable; lab data only): median/min/max/range for LCP, CLS, TBT, FCP and TTFB, benchmarkIndex, versions and device settings. **Unstable describes the measurement, not the website** - it is never a finding or exit 1; it needs BOTH >20% spread AND our absolute minimum range (lcpMs 100, cls 0.02, tbtMs 50, fcpMs 100, ttfbMs 50; our own choice). If still unstable after 5 runs, record **not tested: unstable lab environment**. Failed runs stay failed. Never run tests or heavy jobs at the same time. INP is never reported there - INP needs field data or a scripted interaction. Missing package exits 2 with the install command - ask the owner first; never download a browser. **Fallback:** use your own Lighthouse/Playwright run with the same 3/5-run median/min/max and stability rule, or record INP/field data as not measured under **Tests not performed**.
 
 ## Scope
 

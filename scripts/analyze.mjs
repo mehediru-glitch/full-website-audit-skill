@@ -90,6 +90,41 @@ function htmlPages(crawl) {
   return (crawl.pages || []).filter((p) => p && p.html && typeof p.html === 'object');
 }
 
+function normalizeDuplicateText(value) {
+  return String(value).trim().replace(/\s+/g, ' ').toLowerCase();
+}
+
+function normalizeUrlForCompare(raw, base) {
+  try {
+    const u = new URL(raw, base);
+    u.hash = '';
+    let s = u.href;
+    if (u.pathname !== '/' && s.endsWith('/')) s = s.slice(0, -1);
+    return s.toLowerCase();
+  } catch {
+    return String(raw || '').trim().toLowerCase();
+  }
+}
+
+function hasNoindex(value) {
+  return typeof value === 'string' && /\bnoindex\b/i.test(value);
+}
+
+function isDuplicateEligiblePage(p) {
+  if (!p || !p.html || typeof p.html !== 'object') return false;
+  if (p.status !== 200 || p.error) return false;
+  if (p.redirectLoop || p.redirectOffsite) return false;
+  if (Array.isArray(p.redirectChain) && p.redirectChain.length > 0) return false;
+  if (hasNoindex(p.html.metaRobots) || hasNoindex(p.xRobotsTag)) return false;
+  const canonical = p.html.canonical;
+  if (canonical) {
+    const pageNorm = normalizeUrlForCompare(p.url);
+    const canonNorm = normalizeUrlForCompare(canonical, p.url);
+    if (pageNorm !== canonNorm) return false;
+  }
+  return true;
+}
+
 function failOrPass(rule, checkedUrls, failingUrls, evidenceFile, evidenceField, extra) {
   if (checkedUrls.length === 0) {
     return { status: 'not applicable', reason: 'no relevant pages/URLs in evidence', checkedUrls: [] };
@@ -250,24 +285,43 @@ function evaluateRule(rule, loadEvidence) {
       if (!Array.isArray(crawl.pages)) return { status: 'not tested', reason: 'crawl.json has no pages[] array' };
       const pages = htmlPages(crawl);
       if (pages.length === 0) return { status: 'not applicable', reason: 'no HTML pages in crawl.json' };
+      const eligible = pages.filter(isDuplicateEligiblePage);
+      if (eligible.length === 0) {
+        return { status: 'not applicable', reason: 'no indexable HTML pages (excluded non-200, noindex, redirected or canonicalized-elsewhere pages)' };
+      }
       const key = rule.id === 'R08-TITLE-DUPLICATE' ? 'title' : 'description';
+      const checkedUrls = uniqueSorted(eligible.map((p) => p.url));
       const map = new Map();
-      for (const p of pages) {
+      for (const p of eligible) {
         const raw = p.html[key];
         if (!raw || !String(raw).trim()) continue;
-        const norm = String(raw).trim().replace(/\s+/g, ' ').toLowerCase();
-        if (!map.has(norm)) map.set(norm, []);
-        map.get(norm).push(p.url);
+        const norm = normalizeDuplicateText(raw);
+        if (!map.has(norm)) map.set(norm, { urls: [], values: new Set() });
+        const entry = map.get(norm);
+        entry.urls.push(p.url);
+        entry.values.add(String(raw).trim().replace(/\s+/g, ' '));
       }
-      const failingUrls = [...map.values()].filter((urls) => urls.length > 1).flat();
-      const checkedUrls = pages.map((p) => p.url);
+      const duplicates = [...map.entries()]
+        .filter(([, entry]) => entry.urls.length > 1)
+        .sort((a, b) => a[0].localeCompare(b[0]));
       const field = key === 'title' ? 'pages[].html.title' : 'pages[].html.description';
-      const result = failOrPass(rule, checkedUrls, failingUrls, 'crawl.json', field);
-      if (result.status === 'fail') {
-        const duplicateValues = [...map.entries()].filter(([, urls]) => urls.length > 1).map(([value]) => value);
-        for (const c of result.candidates) c.duplicateValues = duplicateValues.sort();
-      }
-      return result;
+      if (duplicates.length === 0) return { status: 'pass', checkedUrls };
+      const failingUrls = uniqueSorted(duplicates.flatMap(([, entry]) => entry.urls));
+      const candidates = duplicates.map(([norm, entry]) => ({
+        ruleId: rule.id,
+        fingerprint: `${rule.id}::dup:${norm}`,
+        title: rule.title,
+        defaultSeverity: rule.defaultSeverity,
+        severity: rule.defaultSeverity,
+        confidence: 'Confirmed',
+        checkedUrls,
+        failingUrls: uniqueSorted(entry.urls),
+        duplicateCount: uniqueSorted(entry.urls).length,
+        duplicateValues: [...entry.values].sort(),
+        evidenceFile: 'crawl.json',
+        evidenceField: field,
+      }));
+      return { status: 'fail', checkedUrls, failingUrls, candidates };
     }
     case 'R08-CANONICAL-CROSS-HOST': {
       const crawl = evidence['crawl.json'];
@@ -295,9 +349,9 @@ function evaluateRule(rule, loadEvidence) {
       if (browser.pages.length === 0) return { status: 'not applicable', reason: 'no pages in browser.json' };
       const checkedUrls = browser.pages.map((p) => p.url);
       const failingUrls = browser.pages
-        .filter((p) => Object.values(p.viewports || {}).some((v) => Array.isArray(v.differences) && v.differences.length > 0))
+        .filter((p) => Array.isArray(p.contentDifferences) && p.contentDifferences.length > 0)
         .map((p) => p.url);
-      return failOrPass(rule, checkedUrls, failingUrls, 'browser.json', 'pages[].viewports.*.differences');
+      return failOrPass(rule, checkedUrls, failingUrls, 'browser.json', 'pages[].contentDifferences');
     }
     case 'R12-BROKEN-INTERNAL':
     case 'R12-INTERNAL-REDIRECT': {

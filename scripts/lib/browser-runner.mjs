@@ -1,4 +1,43 @@
 import { maskUrl } from './safety.mjs';
+import { isSameSiteVariant } from './site.mjs';
+
+function isFirstPartyUrl(urlString, pageUrl) {
+  return isSameSiteVariant(urlString, pageUrl);
+}
+
+function wordSet(text) {
+  return new Set(
+    String(text || '')
+      .toLowerCase()
+      .split(/[^\p{L}\p{N}']+/u)
+      .filter(Boolean)
+  );
+}
+
+function compareMainContent(rawText, renderedText) {
+  const rawWords = wordSet(rawText);
+  const renderedWords = wordSet(renderedText);
+  const rawEmpty = rawWords.size === 0;
+  const renderedEmpty = renderedWords.size === 0;
+  if (rawEmpty && renderedEmpty) return null;
+  if ((rawEmpty && renderedWords.size >= 5) || (renderedEmpty && rawWords.size >= 5)) {
+    return { raw: String(rawText || '').slice(0, 500), rendered: String(renderedText || '').slice(0, 500), blocking: true };
+  }
+  const union = new Set([...rawWords, ...renderedWords]);
+  if (union.size < 5) return null;
+  let shared = 0;
+  for (const word of rawWords) if (renderedWords.has(word)) shared++;
+  const similarity = shared / union.size;
+  if (similarity < 0.6) {
+    return {
+      raw: String(rawText || '').slice(0, 500),
+      rendered: String(renderedText || '').slice(0, 500),
+      similarity: Math.round(similarity * 100) / 100,
+      blocking: true,
+    };
+  }
+  return null;
+}
 
 export async function withBrowser(playwright, launchOptions, fn) {
   const browser = await playwright.chromium.launch(launchOptions);
@@ -65,34 +104,75 @@ async function pageInfo(page) {
       }
     }
     const canonicalEl = document.querySelector('link[rel="canonical"]');
+    const robotsEl = document.querySelector('meta[name="robots"]');
+    const mainEl = document.querySelector('main') || document.body;
+    const mainText = ((mainEl && mainEl.innerText) || '').replace(/\s+/g, ' ').trim();
+    const anchorEls = Array.from(document.querySelectorAll('a[href]'));
     return {
       overflowPx,
       cause,
       smallTargets,
+      mainText,
       rendered: {
         title: document.title,
         canonical: canonicalEl ? canonicalEl.href || canonicalEl.getAttribute('href') || null : null,
+        robots: robotsEl ? robotsEl.getAttribute('content') || null : null,
         h1: Array.from(document.querySelectorAll('h1')).map((h) => (h.textContent || '').replace(/\s+/g, ' ').trim()),
-        linkCount: document.querySelectorAll('a[href]').length,
+        linkCount: anchorEls.length,
+        internalLinkCount: anchorEls.filter((a) => {
+          try {
+            return new URL(a.href).hostname.replace(/^www\./i, '') === location.hostname.replace(/^www\./i, '');
+          } catch {
+            return false;
+          }
+        }).length,
       },
     };
   });
 }
 
-function collectErrors(page) {
-  const state = { consoleErrors: [], pageErrors: [], failedRequests: [], httpErrors: [] };
+function collectErrors(page, pageUrl) {
+  const state = { consoleErrors: [], infoOnlyConsoleErrors: [], pageErrors: [], failedRequests: [], httpErrors: [] };
   page.on('console', (msg) => {
-    if (msg.type() === 'error') state.consoleErrors.push(msg.text());
+    if (msg.type() !== 'error') return;
+    const text = msg.text();
+    const isNetworkFailure = /^Failed to load resource/i.test(text);
+    const location = typeof msg.location === 'function' ? msg.location() : null;
+    const locUrl = location && location.url;
+    if (isNetworkFailure && (/\bnet::ERR_ABORTED\b/.test(text) || (locUrl && !isFirstPartyUrl(locUrl, pageUrl)))) {
+      state.infoOnlyConsoleErrors.push({ text, url: locUrl ? maskUrl(locUrl) : null });
+      return;
+    }
+    state.consoleErrors.push(text);
   });
   page.on('pageerror', (err) => {
     state.pageErrors.push(String((err && err.message) || err));
   });
   page.on('requestfailed', (req) => {
     const failure = req.failure();
-    state.failedRequests.push({ url: maskUrl(req.url()), error: (failure && failure.errorText) || 'requestfailed' });
+    const url = req.url();
+    const error = (failure && failure.errorText) || 'requestfailed';
+    state.failedRequests.push({
+      url: maskUrl(url),
+      type: req.resourceType ? req.resourceType() : null,
+      firstParty: isFirstPartyUrl(url, pageUrl),
+      status: null,
+      error,
+      aborted: error === 'net::ERR_ABORTED',
+    });
   });
   page.on('response', (res) => {
-    if (res.status() >= 400) state.httpErrors.push({ url: maskUrl(res.url()), status: res.status() });
+    if (res.status() >= 400) {
+      const url = res.url();
+      state.httpErrors.push({
+        url: maskUrl(url),
+        type: res.request && typeof res.request === 'function' ? res.request().resourceType() : null,
+        firstParty: isFirstPartyUrl(url, pageUrl),
+        status: res.status(),
+        error: null,
+        aborted: false,
+      });
+    }
   });
   return state;
 }
@@ -103,16 +183,19 @@ export async function auditPages({ browser, targets, viewports, axeSource, axeVe
     const pageResult = {
       url: target.url,
       raw: target.raw || null,
+      contentDifferences: [],
       viewports: {},
       issues: [],
     };
+    const contentDiffKeys = new Set();
     const context = await browser.newContext({ viewport: { width: viewports[0], height: 800 } });
     try {
       const page = await context.newPage();
-      const collected = collectErrors(page);
+      const collected = collectErrors(page, target.url);
       let axeDone = false;
       for (const width of viewports) {
         collected.consoleErrors.length = 0;
+        collected.infoOnlyConsoleErrors.length = 0;
         collected.pageErrors.length = 0;
         collected.failedRequests.length = 0;
         collected.httpErrors.length = 0;
@@ -141,10 +224,51 @@ export async function auditPages({ browser, targets, viewports, axeSource, axeVe
         const differences = [];
         if (target.raw) {
           const raw = target.raw;
-          for (const field of ['title', 'canonical', 'h1', 'linkCount']) {
+          for (const field of ['title', 'canonical', 'robots', 'h1']) {
             const a = JSON.stringify(raw[field] ?? null);
             const b = JSON.stringify(info.rendered[field] ?? null);
-            if (a !== b) differences.push({ field, raw: raw[field] ?? null, rendered: info.rendered[field] ?? null });
+            if (a !== b) {
+              differences.push({ field, raw: raw[field] ?? null, rendered: info.rendered[field] ?? null, blocking: true });
+            }
+          }
+          const mainDiff = compareMainContent(raw.mainText, info.mainText);
+          if (mainDiff) differences.push({ field: 'mainContent', ...mainDiff });
+          const rawInternal = typeof raw.internalLinkCount === 'number' ? raw.internalLinkCount : 0;
+          const renderedInternal = info.rendered.internalLinkCount;
+          if (
+            renderedInternal > rawInternal &&
+            renderedInternal - rawInternal > renderedInternal / 2
+          ) {
+            differences.push({
+              field: 'internalLinks',
+              raw: rawInternal,
+              rendered: renderedInternal,
+              blocking: true,
+            });
+          }
+          const rawLinks = raw.linkCount;
+          const renderedLinks = info.rendered.linkCount;
+          if (rawLinks !== renderedLinks) {
+            differences.push({
+              field: 'linkCount',
+              raw: rawLinks,
+              rendered: renderedLinks,
+              blocking: false,
+              note: 'informational only — a small link-count change is not a finding',
+            });
+          }
+        }
+        const blockingDifferences = differences.filter((d) => d.blocking);
+        for (const diff of blockingDifferences) {
+          const key = JSON.stringify([diff.field, diff.raw, diff.rendered]);
+          if (!contentDiffKeys.has(key)) {
+            contentDiffKeys.add(key);
+            pageResult.contentDifferences.push({
+              field: diff.field,
+              raw: diff.raw,
+              rendered: diff.rendered,
+              ...(diff.similarity !== undefined ? { similarity: diff.similarity } : {}),
+            });
           }
         }
         const viewportResult = {
@@ -153,6 +277,7 @@ export async function auditPages({ browser, targets, viewports, axeSource, axeVe
           overflowCause: info.cause,
           smallTargets: info.smallTargets,
           consoleErrors: [...collected.consoleErrors],
+          infoOnlyConsoleErrors: [...collected.infoOnlyConsoleErrors],
           pageErrors: [...collected.pageErrors],
           failedRequests: [...collected.failedRequests],
           httpErrors: [...collected.httpErrors],
@@ -160,6 +285,9 @@ export async function auditPages({ browser, targets, viewports, axeSource, axeVe
           differences,
           screenshot,
         };
+        const blockingFailedRequests =
+          collected.failedRequests.filter((f) => f.firstParty && !f.aborted).length +
+          collected.httpErrors.filter((f) => f.firstParty).length;
         if (axeSource && !axeDone && (width === 1280 || viewports[viewports.length - 1] === width)) {
           axeDone = true;
           try {
@@ -191,8 +319,8 @@ export async function auditPages({ browser, targets, viewports, axeSource, axeVe
           viewportResult.overflowPx > 0 ||
           viewportResult.consoleErrors.length > 0 ||
           viewportResult.pageErrors.length > 0 ||
-          viewportResult.failedRequests.length > 0 ||
-          viewportResult.differences.length > 0 ||
+          blockingFailedRequests > 0 ||
+          blockingDifferences.length > 0 ||
           (viewportResult.axe && viewportResult.axe.violations && viewportResult.axe.violations.length > 0)
         ) {
           pageResult.issues.push(`problems at ${width}px`);

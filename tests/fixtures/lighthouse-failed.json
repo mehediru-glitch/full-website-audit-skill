@@ -1,5 +1,5 @@
 [
-  { "run": 1, "ok": true, "metrics": { "lcpMs": 2100, "cls": 0.04, "tbtMs": 110, "fcpMs": 1400, "ttfbMs": 180 } },
+  { "run": 1, "ok": true, "benchmarkIndex": 950, "metrics": { "lcpMs": 2100, "cls": 0.04, "tbtMs": 110, "fcpMs": 1400, "ttfbMs": 180 } },
   { "run": 2, "ok": false, "error": "Chrome crashed while loading the page" },
-  { "run": 3, "ok": true, "metrics": { "lcpMs": 2300, "cls": 0.05, "tbtMs": 130, "fcpMs": 1500, "ttfbMs": 210 } }
+  { "run": 3, "ok": true, "benchmarkIndex": 970, "metrics": { "lcpMs": 2300, "cls": 0.05, "tbtMs": 130, "fcpMs": 1500, "ttfbMs": 210 } }
 ]

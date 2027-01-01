@@ -11,7 +11,7 @@ node scripts/crawl.mjs <url> --out <report folder>/evidence
 node scripts/lighthouse.mjs <url> --out <report folder>/evidence [--tools <tools folder>]
 ```
 
-`crawl.json` gives `ttfbMs`, `bytes`, response headers (caching/compression) and asset sizing per page; `lighthouse.json` gives lab LCP/CLS/TBT/FCP/TTFB medians across 3 runs (unstable if >20% spread; failed runs stay failed; no INP). Missing optional tools exit 2 with the install command — ask the owner before installing. **Fallback without scripts:** measure TTFB/sizes with your HTTP client and record timing evidence; missing checks go under **Tests not performed**.
+`crawl.json` gives `ttfbMs`, `bytes`, response headers (caching/compression) and asset sizing per page; `lighthouse.json` gives lab LCP/CLS/TBT/FCP/TTFB medians across 3 runs (5 if unstable; unstable needs >20% spread AND our absolute minimum range and describes the measurement, not the website; it is never a finding or exit 1; still unstable = not tested: unstable lab environment; failed runs stay failed; no INP). Never run tests or heavy jobs at the same time. Missing optional tools exit 2 with the install command - ask the owner before installing. **Fallback without scripts:** measure TTFB/sizes with your HTTP client and record timing evidence; missing checks go under **Tests not performed**.
 
 ## Scope
 

@@ -19,11 +19,13 @@ function htmlPage(url, o = {}) {
             title: o.title === undefined ? 'Title ' + url : o.title,
             description: o.description === undefined ? 'Desc ' + url : o.description,
             canonical: o.canonical === undefined ? url : o.canonical,
+            metaRobots: o.metaRobots ?? null,
             headings: { h1: o.h1 === undefined ? ['H1'] : o.h1, h2: [], h3: [] },
             jsonLdErrors: o.jsonLdErrors ?? [],
             internalLinks: o.internalLinks ?? [],
             imagesWithoutAlt: o.imagesWithoutAlt ?? [],
           },
+    xRobotsTag: o.xRobotsTag ?? null,
   };
 }
 
@@ -124,9 +126,12 @@ function richEvidence() {
     pages: [
       {
         url: 'https://example.com/about',
-        viewports: { '320': { differences: [{ field: 'h1', raw: ['About'], rendered: ['About', 'Extra'] }] } },
+        viewports: {
+          '320': { differences: [{ field: 'title', raw: 'Raw title', rendered: 'Rendered title', blocking: true }] },
+        },
+        contentDifferences: [{ field: 'title', raw: 'Raw title', rendered: 'Rendered title' }],
       },
-      { url: 'https://example.com/contact', viewports: { '320': { differences: [] } } },
+      { url: 'https://example.com/contact', viewports: { '320': { differences: [] } }, contentDifferences: [] },
     ],
   };
   return { crawl, soft404, browser };
@@ -297,17 +302,18 @@ test('analyze audits 08, 12, 13 apply ownership, rendered diff, duplicate rules 
   ]);
   const fp08 = new Map(d08.candidates.map((c) => [c.fingerprint, c]));
   assert.deepEqual(fp08.get('R08-TITLE-MISSING::/no-meta').failingUrls, ['https://example.com/no-meta']);
-  assert.deepEqual(fp08.get('R08-TITLE-DUPLICATE::/blog/:slug').failingUrls, [
+  assert.deepEqual(fp08.get('R08-TITLE-DUPLICATE::dup:shared title').failingUrls, [
     'https://example.com/blog/post-1',
     'https://example.com/blog/post-2',
   ]);
   assert.deepEqual(fp08.get('R08-DESCRIPTION-MISSING::/no-meta').failingUrls, ['https://example.com/no-meta']);
-  assert.deepEqual(fp08.get('R08-DESCRIPTION-DUPLICATE::/blog/:slug').failingUrls, [
+  assert.deepEqual(fp08.get('R08-DESCRIPTION-DUPLICATE::dup:shared description').failingUrls, [
     'https://example.com/blog/post-1',
     'https://example.com/blog/post-2',
   ]);
   assert.deepEqual(fp08.get('R08-CANONICAL-CROSS-HOST::/contact').failingUrls, ['https://example.com/contact']);
   assert.deepEqual(fp08.get('R08-RENDERED-DIFF::/about').failingUrls, ['https://example.com/about']);
+  assert.equal(fp08.get('R08-RENDERED-DIFF::/about').evidenceField, 'pages[].contentDifferences');
   assert.ok(!d08.candidates.some((c) => /ALT|R04|R12/i.test(c.ruleId)), 'owner table: no alt/broken-link/orphan rules in audit 08');
   assert.equal(d08.rules.find((r) => r.ruleId === 'R08-MANUAL-HEADINGS').status, 'not tested');
 
@@ -341,6 +347,58 @@ test('analyze audits 08, 12, 13 apply ownership, rendered diff, duplicate rules 
   assert.deepEqual(parse.failingUrls, ['https://example.com/jsonld/bad-1', 'https://example.com/jsonld/bad-2']);
   assert.equal(parse.evidenceField, 'pages[].html.jsonLdErrors');
   assert.equal(d13.rules.find((r) => r.ruleId === 'R13-MANUAL-VALIDATION').status, 'not tested');
+});
+
+test('R08 duplicate rules group by shared normalized text across templates and exclude ineligible pages', async () => {
+  const pages = [
+    htmlPage('https://example.com/a', { title: 'Shared Across', description: 'Same desc', canonical: 'https://example.com/a' }),
+    htmlPage('https://example.com/x/y', { title: 'Shared Across', description: 'Same desc', canonical: 'https://example.com/x/y' }),
+    htmlPage('https://example.com/noindex', { title: 'Shared Across', description: 'Same desc', metaRobots: 'noindex, follow' }),
+    htmlPage('https://example.com/xrobots', { title: 'Shared Across', description: 'Same desc', xRobotsTag: 'noindex' }),
+    htmlPage('https://example.com/redirected', {
+      title: 'Shared Across',
+      description: 'Same desc',
+      redirectChain: [{ url: 'https://example.com/redirected', status: 301, location: 'https://example.com/a' }],
+    }),
+    htmlPage('https://example.com/canon-other', { title: 'Shared Across', description: 'Same desc', canonical: 'https://example.com/a' }),
+    htmlPage('https://example.com/gone', { status: 404, title: 'Shared Across', description: 'Same desc', html: null }),
+    htmlPage('https://example.com/unique-1', { title: 'Unique One', description: 'Unique desc one' }),
+    htmlPage('https://example.com/unique/2', { title: 'Unique Two', description: 'Unique desc two' }),
+    htmlPage('https://example.com/excluded-only-noindex', { title: 'Excluded Only', metaRobots: 'noindex' }),
+    htmlPage('https://example.com/excluded-only-canon', { title: 'Excluded Only', canonical: 'https://example.com/a' }),
+  ];
+  const crawl = {
+    pages,
+    robots: { url: 'https://example.com/robots.txt', blockedOwnSiteUrls: [] },
+    sitemaps: { fetched: [], urls: [], errors: [] },
+    orphanComparison: { mode: 'definite', urls: [] },
+  };
+  const dir = writeEvidence({ 'crawl.json': crawl });
+  const out = makeTempDir();
+  const run = await runNode([scriptPath('analyze.mjs'), dir, '--audit', '08', '--out', out]);
+  assert.equal(run.code, 1, run.stderr);
+  const data = readJson(join(out, 'candidates-08.json'));
+  const byFp = new Map(data.candidates.map((c) => [c.fingerprint, c]));
+
+  const titleDup = byFp.get('R08-TITLE-DUPLICATE::dup:shared across');
+  assert.ok(titleDup, 'one candidate per duplicated normalized title: ' + JSON.stringify([...byFp.keys()]));
+  assert.deepEqual(titleDup.failingUrls, ['https://example.com/a', 'https://example.com/x/y']);
+  assert.equal(titleDup.duplicateCount, 2);
+  assert.deepEqual(titleDup.duplicateValues, ['Shared Across']);
+  assert.ok(titleDup.checkedUrls.includes('https://example.com/a'));
+  assert.ok(titleDup.checkedUrls.includes('https://example.com/x/y'));
+  assert.ok(!titleDup.checkedUrls.includes('https://example.com/noindex'));
+  assert.ok(!titleDup.checkedUrls.includes('https://example.com/xrobots'));
+  assert.ok(!titleDup.checkedUrls.includes('https://example.com/redirected'));
+  assert.ok(!titleDup.checkedUrls.includes('https://example.com/canon-other'));
+  assert.ok(!titleDup.checkedUrls.includes('https://example.com/gone'));
+
+  const descDup = byFp.get('R08-DESCRIPTION-DUPLICATE::dup:same desc');
+  assert.ok(descDup);
+  assert.deepEqual(descDup.failingUrls, ['https://example.com/a', 'https://example.com/x/y']);
+  assert.ok(!byFp.has('R08-TITLE-DUPLICATE::dup:excluded only'), 'pages excluded by status/noindex/redirect/canonical must not create duplicates');
+  assert.equal(data.rules.find((r) => r.ruleId === 'R08-TITLE-DUPLICATE').status, 'fail');
+  assert.equal(data.rules.find((r) => r.ruleId === 'R08-TITLE-MISSING').status, 'pass');
 });
 
 test('analyze decisions: reject / change-severity require a reason and never silently drop candidates', async () => {

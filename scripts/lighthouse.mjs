@@ -21,14 +21,19 @@ Options:
 
 Behaviour:
   - Runs Lighthouse 3 times, one after another (single page-load run; lab data only)
-  - Reports median, minimum and maximum for LCP, CLS, TBT, FCP and server response time (TTFB)
-  - Records tool versions and device settings; labels everything "lab data"
+  - If the 3 runs are unstable, runs 2 more (5 total) to check whether the measurement settles
+  - Reports median, minimum, maximum and range for LCP, CLS, TBT, FCP and server response time (TTFB)
+  - Records tool versions, device settings and Lighthouse benchmarkIndex; labels everything "lab data"
   - NEVER reports INP (INP requires field data or a scripted interaction)
-  - If runs differ by more than 20% the result is marked "unstable"
+  - unstable describes the measurement, not the website; it is never a finding and never exit 1
+  - Unstable means BOTH a relative spread over 20% AND an absolute range at least our own minimums
+    (lcpMs 100, cls 0.02, tbtMs 50, fcpMs 100, ttfbMs 50; our own choice, not a Google rule)
+  - If still unstable after 5 runs, the result is "not tested: unstable lab environment"
   - A failed run is reported as failed, never replaced with an estimate
+  - Never run tests or other heavy jobs at the same time as these runs
   - Does NOT download a browser; uses installed Chrome or Edge (CHROME_PATH)
 
-Exit codes: 0 = stable, 1 = unstable or failed runs, 2 = could not run (missing tools/browser)
+Exit codes: 0 = runs completed (stable or unstable measurement), 1 = one or more runs failed, 2 = could not run (missing tools/browser)
 `;
 
 function parseLighthouseArgs(argv) {
@@ -134,6 +139,26 @@ async function main() {
     onlyCategories: ['performance'],
     formFactor: 'mobile',
   };
+  const extractBenchmarkIndex = (lhr) => {
+    const value = lhr && lhr.environment && lhr.environment.benchmarkIndex;
+    return typeof value === 'number' && Number.isFinite(value) ? value : null;
+  };
+  const runOnce = async (runNumber, launcher) => {
+    try {
+      const result = await runLighthouse(url, { ...flags, port: launcher.port });
+      if (!result || !result.lhr) throw new Error('lighthouse returned no lhr');
+      if (!firstLhr) firstLhr = result.lhr;
+      runs.push({
+        run: runNumber,
+        ok: true,
+        metrics: extractMetricsFromLhr(result.lhr),
+        benchmarkIndex: extractBenchmarkIndex(result.lhr),
+        fetchTime: result.lhr.fetchTime || null,
+      });
+    } catch (err) {
+      runs.push({ run: runNumber, ok: false, error: String((err && err.message) || err).slice(0, 300) });
+    }
+  };
   let launcher = null;
   try {
     try {
@@ -146,20 +171,10 @@ async function main() {
       for (let i = 1; i <= 3; i++) runs.push({ run: i, ok: false, error: message });
     }
     if (launcher) {
-      for (let i = 1; i <= 3; i++) {
-        try {
-          const result = await runLighthouse(url, { ...flags, port: launcher.port });
-          if (!result || !result.lhr) throw new Error('lighthouse returned no lhr');
-          if (!firstLhr) firstLhr = result.lhr;
-          runs.push({
-            run: i,
-            ok: true,
-            metrics: extractMetricsFromLhr(result.lhr),
-            fetchTime: result.lhr.fetchTime || null,
-          });
-        } catch (err) {
-          runs.push({ run: i, ok: false, error: String((err && err.message) || err).slice(0, 300) });
-        }
+      for (let i = 1; i <= 3; i++) await runOnce(i, launcher);
+      const firstSummary = summarizeLighthouseRuns(runs);
+      if (firstSummary.status === 'unstable') {
+        for (let i = 4; i <= 5; i++) await runOnce(i, launcher);
       }
     }
   } finally {
@@ -173,6 +188,7 @@ async function main() {
   }
 
   const summary = summarizeLighthouseRuns(runs);
+  const resultNote = summary.status === 'unstable' ? 'not tested: unstable lab environment' : null;
   try {
     mkdirSync(settings.out, { recursive: true });
   } catch {
@@ -184,10 +200,15 @@ async function main() {
     generatedAt: utcNow(),
     url: maskUrl(url),
     labData: true,
-    note: 'All values are lab data from 3 sequential page-load runs. INP is not measured (needs field data or scripted interaction).',
+    note:
+      'All values are lab data from 3 sequential page-load runs (5 when the first 3 are unstable). ' +
+      'INP is not measured (needs field data or scripted interaction). "unstable" describes the measurement, not the website.',
+    resultNote,
     settings: {
       out: settings.out,
-      runs: 3,
+      runs: runs.length,
+      baseRuns: 3,
+      maxRuns: 5,
       browser: browser.name,
       formFactor: flags.formFactor,
       onlyCategories: flags.onlyCategories,
@@ -196,6 +217,7 @@ async function main() {
       lighthouseVersion: (lighthousePkg.version || (firstLhr && firstLhr.lighthouseVersion)) || null,
       userAgent: (firstLhr && firstLhr.userAgent) || null,
       device: pickDeviceSettings(firstLhr),
+      benchmarkIndex: summary.benchmarkIndex,
     },
     stable: summary.status === 'stable',
     unstable: summary.status === 'unstable',
@@ -210,12 +232,14 @@ async function main() {
     process.stderr.write(`lighthouse: ${err.message}\n`);
     return EXIT.ERROR;
   }
+  const completedNote = `${summary.completedRuns}/${runs.length}`;
   process.stdout.write(
-    `lighthouse: ${summary.status} (${summary.completedRuns}/3 completed, ${summary.failedRuns} failed) -> ${outPath}\n` +
+    `lighthouse: ${summary.status} (${completedNote} completed, ${summary.failedRuns} failed) -> ${outPath}\n` +
+      (resultNote ? `  ${resultNote}\n` : '') +
       `  metrics (lab data): ${JSON.stringify(summary.metrics)}\n` +
-      `  stable=${evidence.stable} unstable=${evidence.unstable} failedRuns=${evidence.failedRuns}\n`
+      `  benchmarkIndex median=${summary.benchmarkIndex.median} stable=${evidence.stable} unstable=${evidence.unstable} failedRuns=${evidence.failedRuns}\n`
   );
-  return summary.status === 'stable' ? EXIT.OK : EXIT.PROBLEMS;
+  return summary.status === 'failed' ? EXIT.PROBLEMS : EXIT.OK;
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {

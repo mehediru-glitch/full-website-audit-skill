@@ -6,7 +6,8 @@ import { pathToFileURL } from 'node:url';
 import { DEFAULTS, EXIT, VERSION } from './lib/constants.mjs';
 import { UsageError, parseArgs, parsePositiveInt, wantsHelp } from './lib/args.mjs';
 import { assertSafeOutputDir, maskUrl, unsafeUrlReason } from './lib/safety.mjs';
-import { decodeHtmlBuffer, parseHtml } from './lib/html.mjs';
+import { decodeEntities, decodeHtmlBuffer, parseHtml } from './lib/html.mjs';
+import { normalizedDomainHost } from './lib/site.mjs';
 import { isHtmlContentType, requestOnce } from './lib/http.mjs';
 import { patternForPathname } from './soft404.mjs';
 import { detectInstalledBrowser, loadToolPackage, missingToolMessage } from './lib/tools.mjs';
@@ -31,9 +32,10 @@ Behaviour:
   - Uses <out>/crawl.json to choose pages (Sampling rule; homepage + >=3 per template up to the limit)
   - Viewports from audit 03: ${VIEWPORTS.join(', ')} px
   - Records horizontal overflow in px with the causing element, targets below 24x24 CSS px
-    (marked "review" — WCAG 2.5.8 has exceptions), console errors, failed requests, raw vs rendered
-    title / canonical / h1 / link count, and axe-core results when axe-core is available
-    (axe "incomplete" results are "Needs verification", never Confirmed)
+    (marked "review" — WCAG 2.5.8 has exceptions), console errors, failed requests (URL masked, resource type,
+    status or error, first-party flag), raw vs rendered title / canonical / robots / h1 / main content / internal links,
+    and axe-core results when axe-core is available (axe "incomplete" results are "Needs verification", never Confirmed)
+  - Aborted requests, third-party requests and small link-count changes are information only
   - Only loads pages: no clicks, typing or form submits; never opens unsafe URLs; fresh context, no saved cookies
   - Does NOT download a browser. Uses installed Chrome or Edge. One browser at a time, always closed (also on error)
   - Screenshots are written to <out>/screenshots/ and may show private data — do not share without review
@@ -107,6 +109,21 @@ function selectPages(crawlEvidence, maxPages) {
   return ordered.slice(0, maxPages);
 }
 
+function extractRawMainText(html) {
+  let scope = html;
+  const mainMatch = /<main\b[^>]*>([\s\S]*?)<\/main>/i.exec(html);
+  if (mainMatch) scope = mainMatch[1];
+  else {
+    const bodyMatch = /<body\b[^>]*>([\s\S]*?)<\/body>/i.exec(html);
+    if (bodyMatch) scope = bodyMatch[1];
+  }
+  scope = scope
+    .replace(/<(script|style|noscript|template)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ')
+    .replace(/<!--[\s\S]*?-->/g, ' ')
+    .replace(/<[^>]+>/g, ' ');
+  return decodeEntities(scope).replace(/\s+/g, ' ').trim();
+}
+
 async function rawInfoFor(url) {
   const res = await requestOnce(url, { timeoutMs: DEFAULTS.timeoutMs, maxBytes: DEFAULTS.maxBytes });
   if (res.error || res.status !== 200 || !res.buffer || !isHtmlContentType(res.contentType)) return null;
@@ -128,11 +145,26 @@ async function rawInfoFor(url) {
       /* keep raw */
     }
   }
+  const pageHost = normalizedDomainHost(new URL(url).hostname);
+  let internalLinkCount = 0;
+  for (const href of parsed.anchors) {
+    try {
+      const resolved = new URL(String(href || '').trim(), base);
+      if ((resolved.protocol === 'http:' || resolved.protocol === 'https:') && normalizedDomainHost(resolved.hostname) === pageHost) {
+        internalLinkCount++;
+      }
+    } catch {
+      /* ignore unparsable href */
+    }
+  }
   return {
     title: parsed.title,
     canonical,
+    robots: parsed.metaRobots,
     h1: parsed.headings.h1,
     linkCount: parsed.anchors.length,
+    internalLinkCount,
+    mainText: extractRawMainText(decoded.text),
   };
 }
 
@@ -251,7 +283,9 @@ async function main() {
   let overflowViewports = 0;
   let consoleErrorViewports = 0;
   let failedRequestViewports = 0;
+  let infoFailedRequestViewports = 0;
   let diffViewports = 0;
+  let blockingDiffViewports = 0;
   let smallTargetCount = 0;
   let axeViolations = 0;
   let axeIncomplete = 0;
@@ -262,8 +296,16 @@ async function main() {
       if (vp.error) continue;
       if (vp.overflowPx > 0) overflowViewports++;
       if ((vp.consoleErrors || []).length > 0 || (vp.pageErrors || []).length > 0) consoleErrorViewports++;
-      if ((vp.failedRequests || []).length > 0 || (vp.httpErrors || []).length > 0) failedRequestViewports++;
+      const blockingFailed =
+        (vp.failedRequests || []).filter((f) => f.firstParty && !f.aborted).length +
+        (vp.httpErrors || []).filter((f) => f.firstParty).length;
+      const infoFailed =
+        (vp.failedRequests || []).filter((f) => !f.firstParty || f.aborted).length +
+        (vp.httpErrors || []).filter((f) => !f.firstParty).length;
+      if (blockingFailed > 0) failedRequestViewports++;
+      if (infoFailed > 0) infoFailedRequestViewports++;
       if ((vp.differences || []).length > 0) diffViewports++;
+      if ((vp.differences || []).some((d) => d.blocking)) blockingDiffViewports++;
       smallTargetCount += (vp.smallTargets || []).length;
       if (vp.axe && vp.axe.violations) axeViolations += vp.axe.violations.length;
       if (vp.axe && vp.axe.incomplete) axeIncomplete += vp.axe.incomplete.length;
@@ -297,7 +339,9 @@ async function main() {
       overflowViewports,
       consoleErrorViewports,
       failedRequestViewports,
+      infoOnlyFailedRequestViewports: infoFailedRequestViewports,
       diffViewports,
+      blockingDiffViewports,
       smallTargetsReview: smallTargetCount,
       axeViolations,
       axeIncompleteNeedsVerification: axeIncomplete,
@@ -315,7 +359,7 @@ async function main() {
   }
   process.stdout.write(
     `browser: ${pageResults.length} page(s) x ${VIEWPORTS.length} viewports (${browser.name}) -> ${outPath}\n` +
-      `  overflow viewports=${overflowViewports} console/error=${consoleErrorViewports} failed requests=${failedRequestViewports} raw-vs-rendered diffs=${diffViewports} small targets (review)=${smallTargetCount}\n` +
+      `  overflow viewports=${overflowViewports} console/error=${consoleErrorViewports} failed requests (first-party errors)=${failedRequestViewports} info-only (third-party/aborted)=${infoFailedRequestViewports} raw-vs-rendered diffs=${diffViewports} (blocking viewports=${blockingDiffViewports}) small targets (review)=${smallTargetCount}\n` +
       `  axe: ${axeSource ? `violations=${axeViolations}, incomplete (Needs verification)=${axeIncomplete}` : 'axe-core not available (optional)'}\n` +
       `  screenshots: ${screenshotsDir} — may contain private data\n`
   );
