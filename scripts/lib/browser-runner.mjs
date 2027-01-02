@@ -39,6 +39,33 @@ function compareMainContent(rawText, renderedText) {
   return null;
 }
 
+async function safeNavigationDecision(url, method, policy) {
+  let current = url;
+  for (let hop = 0; hop <= 10; hop++) {
+    const decision = policy.check(current, { method, kind: 'navigation' });
+    if (!decision.allowed) {
+      return { allowed: false, blockedUrl: current, reason: decision.reason };
+    }
+    const res = await policy.request(current, { method, kind: 'navigation' });
+    if (res.blocked) {
+      return { allowed: false, blockedUrl: current, reason: res.reason };
+    }
+    if (res.error) return { allowed: true };
+    if ([301, 302, 303, 307, 308].includes(res.status) && res.headers.location) {
+      let next;
+      try {
+        next = new URL(res.headers.location, current).href;
+      } catch {
+        return { allowed: true };
+      }
+      current = next;
+      continue;
+    }
+    return { allowed: true };
+  }
+  return { allowed: true };
+}
+
 export async function withBrowser(playwright, launchOptions, fn) {
   const browser = await playwright.chromium.launch(launchOptions);
   try {
@@ -177,7 +204,18 @@ function collectErrors(page, pageUrl) {
   return state;
 }
 
-export async function auditPages({ browser, targets, viewports, axeSource, axeVersion, screenshotDir, screenshotRelPrefix = 'screenshots', rawFor }) {
+export async function auditPages({
+  browser,
+  targets,
+  viewports,
+  axeSource,
+  axeVersion,
+  screenshotDir,
+  screenshotRelPrefix = 'screenshots',
+  rawFor,
+  policy,
+  blockedRequests = [],
+}) {
   const results = [];
   for (const target of targets) {
     const pageResult = {
@@ -190,6 +228,74 @@ export async function auditPages({ browser, targets, viewports, axeSource, axeVe
     const contentDiffKeys = new Set();
     const context = await browser.newContext({ viewport: { width: viewports[0], height: 800 } });
     try {
+      if (policy) {
+        const navDecisionCache = new Map();
+        await context.route('**/*', async (route, request) => {
+          const url = request.url();
+          const method = request.method();
+          const isNav = request.isNavigationRequest();
+          const resourceType = request.resourceType();
+          if (!/^https?:/i.test(url)) {
+            try {
+              await route.continue();
+            } catch {
+              /* page/context closed */
+            }
+            return;
+          }
+          const decision = policy.check(url, {
+            method,
+            kind: isNav ? 'navigation' : 'subresource',
+            allowOffsite: !isNav,
+            skipRobots: !isNav,
+          });
+          if (!decision.allowed) {
+            blockedRequests.push({
+              url: maskUrl(url),
+              method,
+              reason: decision.reason,
+              resourceType,
+              navigation: isNav,
+            });
+            try {
+              await route.abort();
+            } catch {
+              /* page/context closed */
+            }
+            return;
+          }
+          if (isNav) {
+            // Playwright route interception does not reliably see redirect hops; safely resolve the
+            // navigation chain first so an unsafe/off-site redirect hop is blocked before any request.
+            const cacheKey = `${method} ${url}`;
+            let navDecision = navDecisionCache.get(cacheKey);
+            if (!navDecision) {
+              navDecision = await safeNavigationDecision(url, method, policy);
+              navDecisionCache.set(cacheKey, navDecision);
+            }
+            if (!navDecision.allowed) {
+              blockedRequests.push({
+                url: maskUrl(navDecision.blockedUrl),
+                method,
+                reason: navDecision.reason,
+                resourceType,
+                navigation: true,
+              });
+              try {
+                await route.abort();
+              } catch {
+                /* page/context closed */
+              }
+              return;
+            }
+          }
+          try {
+            await route.continue();
+          } catch {
+            /* page/context closed */
+          }
+        });
+      }
       const page = await context.newPage();
       const collected = collectErrors(page, target.url);
       let axeDone = false;

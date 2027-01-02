@@ -1,7 +1,7 @@
 import zlib from 'node:zlib';
 import { decodeEntities } from './html.mjs';
-import { requestOnce } from './http.mjs';
 import { DEFAULTS } from './constants.mjs';
+import { maskUrl } from './safety.mjs';
 
 export function parseSitemapXml(xml) {
   const text = String(xml || '');
@@ -32,7 +32,10 @@ function maybeGunzip(buffer, url) {
   return buffer;
 }
 
-export async function collectSitemaps(initialUrls, { timeoutMs = DEFAULTS.timeoutMs, maxBytes = DEFAULTS.maxBytes, maxSitemaps = DEFAULTS.maxSitemaps } = {}) {
+export async function collectSitemaps(
+  initialUrls,
+  { policy, timeoutMs = DEFAULTS.timeoutMs, maxBytes = DEFAULTS.maxBytes, maxSitemaps = DEFAULTS.maxSitemaps } = {}
+) {
   const queue = [...new Set(initialUrls)];
   const seen = new Set();
   const urls = new Set();
@@ -43,24 +46,36 @@ export async function collectSitemaps(initialUrls, { timeoutMs = DEFAULTS.timeou
     const url = queue.shift();
     if (seen.has(url)) continue;
     seen.add(url);
-    const res = await requestOnce(url, { timeoutMs, maxBytes });
+    if (!policy) {
+      errors.push({ url: maskUrl(url), error: 'blocked:missing-policy' });
+      continue;
+    }
+    const res = await policy.request(url, { kind: 'sitemap', timeoutMs, maxBytes });
+    if (res.blocked) {
+      errors.push({ url: maskUrl(url), error: `blocked:${res.reason}` });
+      continue;
+    }
     if (res.error) {
-      errors.push({ url, error: res.error });
+      errors.push({ url: maskUrl(url), error: res.error });
       continue;
     }
     if (res.status !== 200 || !res.buffer) {
-      if (res.status !== 404) errors.push({ url, error: `HTTP ${res.status}` });
+      if (res.status !== 404) errors.push({ url: maskUrl(url), error: `HTTP ${res.status}` });
       continue;
     }
     let xml;
     try {
       xml = maybeGunzip(res.buffer, url).toString('utf8');
     } catch (err) {
-      errors.push({ url, error: String(err.message || err).slice(0, 120) });
+      errors.push({ url: maskUrl(url), error: String(err.message || err).slice(0, 120) });
       continue;
     }
     const parsed = parseSitemapXml(xml);
-    fetched.push({ url, type: parsed.type, count: parsed.type === 'sitemapindex' ? parsed.sitemaps.length : parsed.urls.length });
+    fetched.push({
+      url: maskUrl(url),
+      type: parsed.type,
+      count: parsed.type === 'sitemapindex' ? parsed.sitemaps.length : parsed.urls.length,
+    });
     if (parsed.type === 'sitemapindex') {
       for (const child of parsed.sitemaps) {
         if (!seen.has(child)) queue.push(child);

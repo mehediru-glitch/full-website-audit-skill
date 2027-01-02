@@ -5,10 +5,10 @@ import { pathToFileURL } from 'node:url';
 import { DEFAULTS, EXIT, RULE_IDS, VERSION } from './lib/constants.mjs';
 import { UsageError, parseArgs, parsePositiveInt, wantsHelp } from './lib/args.mjs';
 import { assertSafeOutputDir, maskUrl, unsafeUrlReason } from './lib/safety.mjs';
-import { requestOnce, sleep, isHtmlContentType } from './lib/http.mjs';
+import { isHtmlContentType } from './lib/http.mjs';
 import { parseHtml } from './lib/html.mjs';
-import { parseRobots } from './lib/robots.mjs';
 import { utcNow, writeEvidence } from './lib/json.mjs';
+import { createRequestPolicy, loadRobotsWithPolicy } from './lib/request-policy.mjs';
 
 const HELP = `soft404.mjs — detect soft-404 responses and homepage redirects for missing URLs
 
@@ -101,25 +101,38 @@ function fillPattern(pattern, rng) {
     .join('/');
 }
 
+function patternIsUnsafe(pattern) {
+  return !!unsafeUrlReason('http://pattern.invalid' + pattern);
+}
+
 function readCrawlPatterns(outDir, origin, startUrl) {
   const crawlPath = join(outDir, 'crawl.json');
-  if (!existsSync(crawlPath)) return { patterns: [], usedCrawlEvidence: false };
+  if (!existsSync(crawlPath)) return { patterns: [], skippedPatterns: [], usedCrawlEvidence: false };
   let data;
   try {
     data = JSON.parse(readFileSync(crawlPath, 'utf8'));
   } catch {
-    return { patterns: [], usedCrawlEvidence: false };
+    return { patterns: [], skippedPatterns: [], usedCrawlEvidence: false };
   }
   const pages = Array.isArray(data.pages) ? data.pages : [];
   const patterns = new Set();
+  const skippedPatterns = new Set();
+  const addPattern = (u) => {
+    const p = patternForPathname(u.pathname);
+    if (!p) return;
+    if (patternIsUnsafe(p) || unsafeUrlReason(u.href)) {
+      skippedPatterns.add(p);
+      return;
+    }
+    patterns.add(p);
+  };
   for (const page of pages) {
     for (const candidate of [page.url, page.finalUrl]) {
       if (!candidate) continue;
       try {
         const u = new URL(candidate, startUrl);
         if (u.origin !== origin) continue;
-        const p = patternForPathname(u.pathname);
-        if (p) patterns.add(p);
+        addPattern(u);
       } catch {
         /* skip */
       }
@@ -128,41 +141,56 @@ function readCrawlPatterns(outDir, origin, startUrl) {
     for (const link of links) {
       try {
         const u = new URL(link, origin);
-        const p = patternForPathname(u.pathname);
-        if (p) patterns.add(p);
+        addPattern(u);
       } catch {
         /* skip */
       }
     }
   }
-  return { patterns: [...patterns].sort(), usedCrawlEvidence: true };
+  return { patterns: [...patterns].sort(), skippedPatterns: [...skippedPatterns].sort(), usedCrawlEvidence: true };
 }
 
-async function discoverPatterns(startUrl, outDir, timeoutMs) {
+async function discoverPatterns(startUrl, outDir, policy) {
   const origin = new URL(startUrl).origin;
   const fromCrawl = readCrawlPatterns(outDir, origin, startUrl);
   const patterns = new Set(fromCrawl.patterns);
+  const skippedPatterns = new Set(fromCrawl.skippedPatterns);
+  const addPattern = (u) => {
+    const p = patternForPathname(u.pathname);
+    if (!p) return;
+    if (patternIsUnsafe(p) || unsafeUrlReason(u.href)) {
+      skippedPatterns.add(p);
+      return;
+    }
+    patterns.add(p);
+  };
   if (!fromCrawl.usedCrawlEvidence) {
     const startPath = new URL(startUrl).pathname;
     const own = patternForPathname(startPath);
-    if (own) patterns.add(own);
-    const res = await requestOnce(startUrl, { timeoutMs });
-    if (!res.error && res.status === 200 && res.buffer && isHtmlContentType(res.contentType)) {
+    if (own) {
+      if (patternIsUnsafe(own)) skippedPatterns.add(own);
+      else patterns.add(own);
+    }
+    const res = await policy.request(startUrl, { kind: 'page' });
+    if (!res.blocked && !res.error && res.status === 200 && res.buffer && isHtmlContentType(res.contentType)) {
       const parsed = parseHtml(res.buffer.toString('utf8'));
       for (const href of parsed.anchors) {
         try {
           const u = new URL(href, startUrl);
           if (u.origin !== origin) continue;
-          const p = patternForPathname(u.pathname);
-          if (p) patterns.add(p);
+          addPattern(u);
         } catch {
           /* skip */
         }
       }
     }
   }
-  if (patterns.size === 0) patterns.add('/:slug');
-  return { patterns: [...patterns].sort(), usedCrawlEvidence: fromCrawl.usedCrawlEvidence };
+  if (patterns.size === 0 && skippedPatterns.size === 0) patterns.add('/:slug');
+  return {
+    patterns: [...patterns].sort(),
+    skippedPatterns: [...skippedPatterns].sort(),
+    usedCrawlEvidence: fromCrawl.usedCrawlEvidence,
+  };
 }
 
 function parseArgsSoft404(argv) {
@@ -218,35 +246,30 @@ async function main() {
   }
 
   const origin = start.origin;
-  const robotsUrl = origin + '/robots.txt';
-  let robotsRes;
+  const policy = createRequestPolicy({
+    startUrl: start.href,
+    delayMs: settings.delayMs,
+    timeoutMs: settings.timeoutMs,
+    maxBytes: settings.maxBytes,
+  });
+  const startDecision = policy.check(start.href, { kind: 'page' });
+  if (!startDecision.allowed) {
+    process.stderr.write(`soft404: refusing start URL (${startDecision.reason}): ${maskUrl(start.href)}\n`);
+    return EXIT.ERROR;
+  }
+  let robotsState;
   try {
-    robotsRes = await requestOnce(robotsUrl, { timeoutMs: settings.timeoutMs, maxBytes: settings.maxBytes });
+    robotsState = await loadRobotsWithPolicy(policy, origin);
   } catch (err) {
-    process.stderr.write(`soft404: robots.txt unavailable at ${robotsUrl}: ${err.message} — refusing to crawl.\n`);
+    process.stderr.write(`soft404: ${err.message}\n`);
     return EXIT.ERROR;
   }
-  if (robotsRes.error) {
-    process.stderr.write(`soft404: robots.txt unavailable (${robotsRes.error}) at ${robotsUrl} — refusing to crawl (robots.txt must be readable).\n`);
-    return EXIT.ERROR;
-  }
-  if (robotsRes.status >= 500) {
-    process.stderr.write(`soft404: robots.txt returned HTTP ${robotsRes.status} at ${robotsUrl} — refusing to crawl (5xx, timeout or network error means do not crawl).\n`);
-    return EXIT.ERROR;
-  }
-  let robots;
-  if (robotsRes.status >= 400) {
-    robots = parseRobots('');
-  } else if (robotsRes.status >= 200 && robotsRes.status < 300 && robotsRes.buffer) {
-    robots = parseRobots(robotsRes.buffer.toString('utf8'));
-  } else {
-    process.stderr.write(`soft404: robots.txt returned unexpected HTTP ${robotsRes.status} at ${robotsUrl} — refusing to crawl.\n`);
-    return EXIT.ERROR;
-  }
+  policy.setRobots(robotsState.robots);
+  const robots = robotsState.robots;
 
   let discovered;
   try {
-    discovered = await discoverPatterns(start.href.replace(/#.*$/, ''), settings.out, settings.timeoutMs);
+    discovered = await discoverPatterns(start.href.replace(/#.*$/, ''), settings.out, policy);
   } catch (err) {
     process.stderr.write(`soft404: ${err.message}\n`);
     return EXIT.ERROR;
@@ -254,7 +277,6 @@ async function main() {
 
   const patternResults = [];
   const findings = [];
-  let lastDone = 0;
   let consecutiveErrors = 0;
   let stoppedReason = null;
   let probesRequested = 0;
@@ -262,17 +284,12 @@ async function main() {
   outer: for (const pattern of discovered.patterns) {
     const probes = [];
     for (let n = 1; n <= 2; n++) {
-      if (settings.delayMs > 0) {
-        const wait = settings.delayMs - (Date.now() - lastDone);
-        if (wait > 0) await sleep(wait);
-      }
       const rng = makeRng(`${settings.seed}:${pattern}:${n}`);
       const pathname = fillPattern(pattern, rng);
       const probeUrl = origin + pathname;
-      const parsedProbe = new URL(probeUrl);
       let skipReason = null;
-      if (unsafeUrlReason(probeUrl)) skipReason = 'unsafe-url';
-      else if (!robots.isAllowed(parsedProbe.pathname + parsedProbe.search)) skipReason = 'robots.txt';
+      const decision = policy.check(probeUrl, { kind: 'page' });
+      if (!decision.allowed) skipReason = decision.reason;
       else if (settings.maxPages !== null && probesRequested >= settings.maxPages) skipReason = 'max-pages';
       if (skipReason) {
         probes.push({
@@ -296,8 +313,16 @@ async function main() {
       const chain = [];
       let finalUrl = current;
       for (let hop = 0; hop < 5; hop++) {
-        const res = await requestOnce(current, { timeoutMs: settings.timeoutMs, maxBytes: settings.maxBytes });
-        lastDone = Date.now();
+        const hopDecision = policy.check(current, { kind: 'page' });
+        if (!hopDecision.allowed) {
+          error = `blocked:${hopDecision.reason}`;
+          break;
+        }
+        const res = await policy.request(current, { kind: 'page' });
+        if (res.blocked) {
+          error = `blocked:${res.reason}`;
+          break;
+        }
         if (res.error) {
           error = res.error;
           break;
@@ -321,6 +346,11 @@ async function main() {
           if (next.pathname === '/' && next.search === '') {
             homepageRedirect = true;
             finalUrl = next.href;
+            break;
+          }
+          const nextDecision = policy.check(next.href, { kind: 'page' });
+          if (!nextDecision.allowed) {
+            finalUrl = current;
             break;
           }
           current = next.href;
@@ -396,6 +426,7 @@ async function main() {
       soft404Patterns: findings.length,
       stoppedReason,
     },
+    skippedPatterns: discovered.skippedPatterns,
     patterns: patternResults,
     findings,
   };
@@ -407,8 +438,14 @@ async function main() {
     process.stderr.write(`soft404: ${err.message}\n`);
     return EXIT.ERROR;
   }
+  const skippedProbeLines = patternResults
+    .flatMap((p) => p.probes.filter((probe) => probe.skipped).map((probe) => `  skipped: ${probe.skipped} ${probe.url}\n`))
+    .join('');
+  const skippedPatternLines = discovered.skippedPatterns.map((p) => `  skipped pattern: unsafe-url ${p}\n`).join('');
   process.stdout.write(
-    `soft404: ${patternResults.length} pattern(s), ${evidence.summary.probesRequested} probe(s), ${findings.length} likely soft 404 pattern(s) -> ${outPath}\n`
+    `soft404: ${patternResults.length} pattern(s), ${evidence.summary.probesRequested} probe(s), ${findings.length} likely soft 404 pattern(s) -> ${outPath}\n` +
+      skippedPatternLines +
+      skippedProbeLines
   );
   return findings.length > 0 || stoppedReason ? EXIT.PROBLEMS : EXIT.OK;
 }

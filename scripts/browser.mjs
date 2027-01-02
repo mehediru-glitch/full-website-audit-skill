@@ -8,10 +8,11 @@ import { UsageError, parseArgs, parsePositiveInt, wantsHelp } from './lib/args.m
 import { assertSafeOutputDir, maskUrl, unsafeUrlReason } from './lib/safety.mjs';
 import { decodeEntities, decodeHtmlBuffer, parseHtml } from './lib/html.mjs';
 import { normalizedDomainHost } from './lib/site.mjs';
-import { isHtmlContentType, requestOnce } from './lib/http.mjs';
+import { isHtmlContentType } from './lib/http.mjs';
 import { patternForPathname } from './soft404.mjs';
 import { detectInstalledBrowser, loadToolPackage, missingToolMessage } from './lib/tools.mjs';
 import { auditPages, withBrowser } from './lib/browser-runner.mjs';
+import { createRequestPolicy, loadRobotsWithPolicy } from './lib/request-policy.mjs';
 import { utcNow, writeEvidence } from './lib/json.mjs';
 
 const VIEWPORTS = [320, 375, 390, 414, 768, 1024, 1280, 1440, 1920];
@@ -124,9 +125,11 @@ function extractRawMainText(html) {
   return decodeEntities(scope).replace(/\s+/g, ' ').trim();
 }
 
-async function rawInfoFor(url) {
-  const res = await requestOnce(url, { timeoutMs: DEFAULTS.timeoutMs, maxBytes: DEFAULTS.maxBytes });
-  if (res.error || res.status !== 200 || !res.buffer || !isHtmlContentType(res.contentType)) return null;
+async function rawInfoFor(url, policy) {
+  const decision = policy.check(url, { kind: 'page' });
+  if (!decision.allowed) return null;
+  const res = await policy.request(url, { kind: 'page', timeoutMs: DEFAULTS.timeoutMs, maxBytes: DEFAULTS.maxBytes });
+  if (res.blocked || res.error || res.status !== 200 || !res.buffer || !isHtmlContentType(res.contentType)) return null;
   const decoded = decodeHtmlBuffer(res.buffer, res.contentType);
   const parsed = parseHtml(decoded.text);
   let base = url;
@@ -236,6 +239,29 @@ async function main() {
     missingOptionalTools.push({ name: 'axe-core', note: missingToolMessage('axe-core', 'automated accessibility checks inside browser.mjs') });
   }
 
+  const policy = createRequestPolicy({
+    startUrl: start.href,
+    timeoutMs: DEFAULTS.timeoutMs,
+    maxBytes: DEFAULTS.maxBytes,
+  });
+  const startPolicy = policy.check(start.href, { kind: 'page' });
+  if (!startPolicy.allowed) {
+    process.stderr.write(`browser: refusing unsafe or off-site start URL (${startPolicy.reason}): ${maskUrl(start.href)}\n`);
+    return EXIT.ERROR;
+  }
+  try {
+    const robotsState = await loadRobotsWithPolicy(policy, start.origin);
+    policy.setRobots(robotsState.robots);
+  } catch (err) {
+    process.stderr.write(`browser: ${err.message}\n`);
+    return EXIT.ERROR;
+  }
+  const startWithRobots = policy.check(start.href, { kind: 'page' });
+  if (!startWithRobots.allowed) {
+    process.stderr.write(`browser: start URL blocked (${startWithRobots.reason}): ${maskUrl(start.href)}\n`);
+    return EXIT.ERROR;
+  }
+
   const selected = selectPages(crawlEvidence, settings.maxPages);
   if (selected.length === 0) {
     process.stderr.write('browser: no usable HTML pages in crawl.json (run crawl.mjs first).\n');
@@ -246,7 +272,7 @@ async function main() {
     const page = selected[i];
     let raw = null;
     try {
-      raw = await rawInfoFor(page.url);
+      raw = await rawInfoFor(page.url, policy);
     } catch {
       raw = null;
     }
@@ -261,6 +287,7 @@ async function main() {
   }
 
   let pageResults;
+  const rawBlockedRequests = [];
   try {
     pageResults = await withBrowser(
       playwright.mod,
@@ -273,12 +300,19 @@ async function main() {
           axeSource,
           axeVersion,
           screenshotDir: screenshotsDir,
+          policy,
+          blockedRequests: rawBlockedRequests,
         })
     );
   } catch (err) {
     process.stderr.write(`browser: audit failed: ${String((err && err.message) || err)}\n`);
     return EXIT.ERROR;
   }
+  const blockedRequests = [
+    ...new Map(
+      rawBlockedRequests.map((b) => [JSON.stringify([b.url, b.method, b.reason, b.resourceType, b.navigation]), b])
+    ).values(),
+  ];
 
   let overflowViewports = 0;
   let consoleErrorViewports = 0;
@@ -331,11 +365,13 @@ async function main() {
       pageLoadsOnly: true,
       freshContext: true,
       noClicksTypingOrSubmits: true,
+      policy: 'shared safety/same-host/robots GET-HEAD only',
     },
     missingOptionalTools,
     summary: {
       pagesChecked: pageResults.length,
       viewportsPerPage: VIEWPORTS.length,
+      blockedRequests: blockedRequests.length,
       overflowViewports,
       consoleErrorViewports,
       failedRequestViewports,
@@ -347,6 +383,7 @@ async function main() {
       axeIncompleteNeedsVerification: axeIncomplete,
       problemPages,
     },
+    blockedRequests,
     pages: pageResults,
   };
 
@@ -361,6 +398,8 @@ async function main() {
     `browser: ${pageResults.length} page(s) x ${VIEWPORTS.length} viewports (${browser.name}) -> ${outPath}\n` +
       `  overflow viewports=${overflowViewports} console/error=${consoleErrorViewports} failed requests (first-party errors)=${failedRequestViewports} info-only (third-party/aborted)=${infoFailedRequestViewports} raw-vs-rendered diffs=${diffViewports} (blocking viewports=${blockingDiffViewports}) small targets (review)=${smallTargetCount}\n` +
       `  axe: ${axeSource ? `violations=${axeViolations}, incomplete (Needs verification)=${axeIncomplete}` : 'axe-core not available (optional)'}\n` +
+      `  blocked requests=${blockedRequests.length}\n` +
+      blockedRequests.map((b) => `  blocked: ${b.reason} ${b.method} ${b.url}\n`).join('') +
       `  screenshots: ${screenshotsDir} — may contain private data\n`
   );
   return problemPages > 0 ? EXIT.PROBLEMS : EXIT.OK;

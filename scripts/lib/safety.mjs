@@ -1,4 +1,5 @@
 import path from 'node:path';
+import { createHash } from 'node:crypto';
 
 export const PUBLIC_ROOT_SEGMENTS = ['public_html', 'www', 'htdocs', 'public'];
 
@@ -22,18 +23,17 @@ export function assertSafeOutputDir(dir, allowPublicOut) {
   }
 }
 
-const UNSAFE_PATH = [
-  /(?:^|\/)(?:logout|log-out|signout|sign-out|delete)(?:\/|$)/i,
-  /unsubscribe/i,
-  /add-?to-?cart|addtocart/i,
-  /(?:^|\/)(?:cart|basket)\/(?:add|buy)/i,
-  /(?:^|\/)(?:checkout|pay|payment|purchase)(?:\/|$)/i,
-];
+// Broad action-word list: blocking too much is safer than requesting a destructive URL.
+// Tokens are split on path/query punctuation (so delete-user, sign_out, delete.php are covered).
+const UNSAFE_COMPACT = /(?:logout|signout|delete|remove|destroy|cancel|unsubscribe|checkout|pay|payment|purchase|refund|approve|reset|install|addtocart|removefromcart|removetocart|cartadd|cartremove|cartbuy)/i;
 
-const UNSAFE_QUERY = [
-  /[?&](?:action|do|op|a)=(?:delete|remove|logout|unsubscribe|pay|checkout|add)(?:&|$)/i,
-  /[?&](?:delete|logout|unsubscribe)(?:=|&|$)/i,
-];
+function decodeForSafety(text) {
+  try {
+    return decodeURIComponent(text);
+  } catch {
+    return text;
+  }
+}
 
 export function unsafeUrlReason(urlString) {
   let u;
@@ -42,9 +42,13 @@ export function unsafeUrlReason(urlString) {
   } catch {
     return null;
   }
-  const pathAndQuery = u.pathname + u.search;
-  for (const re of UNSAFE_PATH) if (re.test(u.pathname)) return 'unsafe-url';
-  for (const re of UNSAFE_QUERY) if (re.test(pathAndQuery)) return 'unsafe-url';
+  const decodedPath = decodeForSafety(u.pathname);
+  const decodedQuery = decodeForSafety(u.search);
+  const tokens = `${decodedPath} ${decodedQuery}`
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter(Boolean);
+  if (UNSAFE_COMPACT.test(tokens.join(''))) return 'unsafe-url';
   return null;
 }
 
@@ -63,12 +67,13 @@ export function maskUrl(urlString) {
     hash = rest.slice(hashIdx);
     rest = rest.slice(0, hashIdx);
   }
-  let changed = false;
+  const maskedSecrets = [];
   const masked = rest
     .split('&')
     .map((pair) => {
       const eq = pair.indexOf('=');
       const rawKey = eq === -1 ? pair : pair.slice(0, eq);
+      const rawValue = eq === -1 ? '' : pair.slice(eq + 1);
       let key = rawKey;
       try {
         key = decodeURIComponent(rawKey);
@@ -76,13 +81,17 @@ export function maskUrl(urlString) {
         /* keep raw */
       }
       if (SENSITIVE_QUERY_KEY.test(key)) {
-        changed = true;
+        maskedSecrets.push(rawValue);
         return `${rawKey}=***`;
       }
       return pair;
     })
     .join('&');
-  return changed ? `${before}?${masked}${hash}` : urlString;
+  if (maskedSecrets.length === 0) return urlString;
+  // Stable short ID for the masked URL so /post?code=aa and /post?code=bb do not collapse to one page.
+  // Only a non-reversible digest of the sensitive value(s) is emitted; the value itself is never stored.
+  const id = createHash('sha256').update(maskedSecrets.join('\u0000')).digest('hex').slice(0, 8).toUpperCase();
+  return `${before}?${masked}${masked ? '&' : ''}_mid=${id}${hash}`;
 }
 
 const DROPPED_HEADERS = new Set([

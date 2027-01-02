@@ -199,9 +199,10 @@ test('soft404 probes obey robots.txt and unsafe-URL rules', async () => {
     const pattern = (name) => data.patterns.find((p) => p.pattern === name);
     const admin = pattern('/admin/:id');
     const del = pattern('/delete/:id');
-    assert.ok(admin && del, 'patterns derived from links: ' + JSON.stringify(data.patterns.map((p) => p.pattern)));
+    assert.ok(admin, 'safe patterns derived from links: ' + JSON.stringify(data.patterns.map((p) => p.pattern)));
+    assert.equal(del, undefined, 'unsafe patterns must never be probed');
+    assert.ok((data.skippedPatterns || []).includes('/delete/:id'), 'unsafe pattern must be recorded as skipped');
     assert.ok(admin.probes.every((p) => p.skipped === 'robots.txt'), JSON.stringify(admin.probes));
-    assert.ok(del.probes.every((p) => p.skipped === 'unsafe-url'), JSON.stringify(del.probes));
     assert.equal(admin.probes.some((p) => p.status !== null && p.status !== undefined), false);
     const soft404Requests = server.requests.slice(logAfterCrawl).map((r) => r.url);
     assert.ok(!soft404Requests.some((u) => u.startsWith('/admin')), 'robots-blocked probe must not be requested');

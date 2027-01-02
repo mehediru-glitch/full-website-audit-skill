@@ -4,11 +4,11 @@ import { pathToFileURL } from 'node:url';
 import { DEFAULTS, EXIT, VERSION } from './lib/constants.mjs';
 import { UsageError, parseArgs, parsePositiveInt, wantsHelp } from './lib/args.mjs';
 import { assertSafeOutputDir, maskUrl, unsafeUrlReason } from './lib/safety.mjs';
-import { isHtmlContentType, requestOnce, sleep } from './lib/http.mjs';
+import { isHtmlContentType } from './lib/http.mjs';
 import { decodeHtmlBuffer, parseHtml } from './lib/html.mjs';
-import { parseRobots } from './lib/robots.mjs';
 import { collectSitemaps } from './lib/sitemap.mjs';
 import { isSameSiteVariant } from './lib/site.mjs';
+import { createRequestPolicy, loadRobotsWithPolicy } from './lib/request-policy.mjs';
 import { utcNow, writeEvidence } from './lib/json.mjs';
 
 const HELP = `crawl.mjs — collect crawl evidence for a website
@@ -130,26 +130,29 @@ export async function crawl({ start, settings }) {
     throw new UsageError(`Refused: unsafe URL pattern (logout/delete/cart/payment etc.): ${maskUrl(requestedUrl)}`);
   }
 
-  const loadRobots = async (origin) => {
-    const url = origin + '/robots.txt';
-    const res = await requestOnce(url, { timeoutMs: settings.timeoutMs, maxBytes: settings.maxBytes });
-    if (res.error) {
-      throw new Error(`robots.txt unavailable (${res.error}) at ${url} — refusing to crawl (robots.txt must be readable).`);
-    }
-    if (res.status >= 500) {
-      throw new Error(`robots.txt returned HTTP ${res.status} at ${url} — refusing to crawl (5xx, timeout or network error means do not crawl).`);
-    }
-    if (res.status >= 400) {
-      return { url, status: res.status, exists: false, robots: parseRobots(''), res };
-    }
-    if (res.status >= 200 && res.status < 300 && res.buffer) {
-      return { url, status: res.status, exists: true, robots: parseRobots(res.buffer.toString('utf8')), res };
-    }
-    throw new Error(`robots.txt returned unexpected HTTP ${res.status} at ${url} — refusing to crawl.`);
-  };
+  const policy = createRequestPolicy({
+    startUrl: requestedUrl,
+    delayMs: settings.delayMs,
+    timeoutMs: settings.timeoutMs,
+    maxBytes: settings.maxBytes,
+    allowRobotsBlocked: settings.allowRobotsBlocked,
+  });
 
-  // robots.txt is checked before any page request. 4xx = no restrictions; 5xx/timeout/network = do not crawl.
-  let robotsState = await loadRobots(start.origin);
+  const skippedMap = new Map();
+  const noteSkipped = (url, reason) => {
+    const key = `${reason}|${url}`;
+    if (!skippedMap.has(key)) skippedMap.set(key, { url: maskUrl(url), reason });
+  };
+  const robotsBlocked = new Map();
+
+  // robots.txt and the start URL go through the same shared safety/same-host/robots policy.
+  let robotsState = await loadRobotsWithPolicy(policy, start.origin);
+  policy.setRobots(robotsState.robots);
+  const startCheck = policy.check(requestedUrl, { kind: 'page' });
+  if (!startCheck.allowed) {
+    if (startCheck.reason === 'robots.txt') robotsBlocked.set(stripHash(requestedUrl), maskUrl(stripHash(requestedUrl)));
+    throw new UsageError(`Refused start URL (${startCheck.reason}): ${maskUrl(requestedUrl)}`);
+  }
 
   // Resolve the start URL first: same-domain variants (http/https, www/non-www) are followed and recorded.
   const prefetched = new Map();
@@ -162,7 +165,12 @@ export async function crawl({ start, settings }) {
     let cur = requestedUrl;
     const seen = new Set([cur]);
     for (let hop = 0; hop <= DEFAULTS.redirectLimit; hop++) {
-      const res = await requestOnce(cur, { timeoutMs: settings.timeoutMs, maxBytes: settings.maxBytes });
+      const decision = policy.check(cur, { kind: 'page' });
+      if (!decision.allowed) {
+        noteSkipped(cur, decision.reason);
+        break;
+      }
+      const res = await policy.request(cur, { kind: 'page' });
       startFinalKey = cur;
       startResponse = res;
       if (res.error) break;
@@ -180,6 +188,11 @@ export async function crawl({ start, settings }) {
         }
         if (!isSameSiteVariant(cur, nextUrl)) {
           startOffsite = nextUrl;
+          break;
+        }
+        const nextDecision = policy.check(nextUrl, { kind: 'page' });
+        if (!nextDecision.allowed) {
+          noteSkipped(nextUrl, nextDecision.reason);
           break;
         }
         seen.add(nextUrl);
@@ -209,25 +222,20 @@ export async function crawl({ start, settings }) {
   const sameSiteHref = (href) => isSameSiteVariant(href, startFinalKey);
 
   // If the start redirect changed origin (http/https or www/non-www), re-read robots.txt on the final origin.
-  if (crawlOrigin !== start.origin) robotsState = await loadRobots(crawlOrigin);
+  if (crawlOrigin !== start.origin) {
+    policy.setBaseUrl(startFinalKey);
+    robotsState = await loadRobotsWithPolicy(policy, crawlOrigin);
+    policy.setRobots(robotsState.robots);
+  }
   const robotsUrl = robotsState.url;
   const robots = robotsState.robots;
   const robotsStatus = robotsState.status;
   const robotsRes = robotsState.res;
 
-  // sitemaps (from the final origin)
+  // sitemaps (from the final origin) use the same safety/same-host/robots/delay policy.
   const sitemapCandidates = [...robots.sitemaps, crawlOrigin + '/sitemap.xml'];
-  const sitemapData = await collectSitemaps([...new Set(sitemapCandidates)], {
-    timeoutMs: settings.timeoutMs,
-    maxBytes: settings.maxBytes,
-  });
+  const sitemapData = await collectSitemaps([...new Set(sitemapCandidates)], { policy });
 
-  const skippedMap = new Map();
-  const noteSkipped = (url, reason) => {
-    const key = `${reason}|${url}`;
-    if (!skippedMap.has(key)) skippedMap.set(key, { url: maskUrl(url), reason });
-  };
-  const robotsBlocked = new Map();
   const internalRedirects = new Map();
   const noteInternalRedirect = (from, to, status) => {
     const entry = { from: maskUrl(from), to: maskUrl(to), status };
@@ -236,27 +244,21 @@ export async function crawl({ start, settings }) {
   const pages = [];
   let stoppedReason = null;
   let limitReached = false;
-  let lastRequestDone = 0;
   let consecutiveServerErrors = 0;
   const visited = new Set();
   const crawledKeys = new Set();
   const queue = [];
 
   const checkGate = (rawUrl) => {
-    const unsafe = unsafeUrlReason(rawUrl);
-    if (unsafe) {
-      noteSkipped(rawUrl, unsafe);
-      return false;
-    }
     const u = new URL(rawUrl);
     if (!sameSiteHref(u.href)) return false;
-    const pathAndQuery = u.pathname + u.search;
-    if (!robots.isAllowed(pathAndQuery)) {
-      robotsBlocked.set(stripHash(rawUrl), maskUrl(stripHash(rawUrl)));
-      if (!settings.allowRobotsBlocked) {
-        noteSkipped(rawUrl, 'robots.txt');
-        return false;
+    const decision = policy.check(rawUrl, { kind: 'page' });
+    if (!decision.allowed) {
+      if (decision.reason === 'robots.txt') {
+        robotsBlocked.set(stripHash(rawUrl), maskUrl(stripHash(rawUrl)));
       }
+      noteSkipped(rawUrl, decision.reason);
+      return false;
     }
     return true;
   };
@@ -276,12 +278,6 @@ export async function crawl({ start, settings }) {
     if (!startOffsite && !startLoop) noteInternalRedirect(lastHop.url, lastHop.location, lastHop.status);
   }
 
-  const delayWait = async () => {
-    if (settings.delayMs <= 0) return;
-    const wait = settings.delayMs - (Date.now() - lastRequestDone);
-    if (wait > 0) await sleep(wait);
-  };
-
   while (queue.length > 0) {
     if (pages.length >= settings.maxPages) {
       limitReached = true;
@@ -300,15 +296,32 @@ export async function crawl({ start, settings }) {
     let hops = 0;
 
     while (true) {
-      await delayWait();
       const cached = prefetched.get(current);
       if (cached) {
         prefetched.delete(current);
         response = cached;
       } else {
-        response = await requestOnce(current, { timeoutMs: settings.timeoutMs, maxBytes: settings.maxBytes });
+        const decision = policy.check(current, { kind: 'page' });
+        if (!decision.allowed) {
+          noteSkipped(current, decision.reason);
+          if (decision.reason === 'robots.txt') robotsBlocked.set(stripHash(current), maskUrl(stripHash(current)));
+          response = {
+            blocked: true,
+            reason: decision.reason,
+            status: null,
+            headers: {},
+            error: 'blocked',
+            errorMessage: `blocked: ${decision.reason}`,
+            ttfbMs: null,
+            contentType: null,
+            bytes: null,
+            tooLarge: false,
+          };
+          finalUrl = current;
+          break;
+        }
+        response = await policy.request(current, { kind: 'page' });
       }
-      lastRequestDone = Date.now();
       if (response.error) {
         finalUrl = current;
         break;
@@ -330,6 +343,15 @@ export async function crawl({ start, settings }) {
         }
         if (!sameSiteHref(nextKey)) {
           offsite = nextKey;
+          finalUrl = current;
+          break;
+        }
+        const nextDecision = policy.check(nextKey, { kind: 'page' });
+        if (!nextDecision.allowed) {
+          if (nextDecision.reason === 'robots.txt') {
+            robotsBlocked.set(stripHash(nextKey), maskUrl(stripHash(nextKey)));
+          }
+          noteSkipped(nextKey, nextDecision.reason);
           finalUrl = current;
           break;
         }
@@ -583,7 +605,8 @@ async function main() {
   process.stdout.write(
     `crawl: ${s.pagesCrawled} page(s) -> ${outPath}\n` +
       `  limitReached=${s.limitReached} stoppedReason=${s.stoppedReason || 'none'} skipped=${s.skippedCount} robotsBlockedOwnSite=${s.robotsBlockedOwnSiteCount} problems=${s.problemCount}\n` +
-      `  orphanComparison=${result.evidence.orphanComparison.mode} (${result.evidence.orphanComparison.urls.length} URL(s)); JavaScript is not executed\n`
+      `  orphanComparison=${result.evidence.orphanComparison.mode} (${result.evidence.orphanComparison.urls.length} URL(s)); JavaScript is not executed\n` +
+      result.evidence.skipped.map((sk) => `  skipped: ${sk.reason} ${sk.url}\n`).join('')
   );
   return result.exitCode;
 }
