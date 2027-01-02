@@ -24,7 +24,7 @@ node scripts/soft404.mjs <url> --out <report folder>/evidence --max-pages 300
 node scripts/analyze.mjs <report folder>/evidence --audit 07 --out <report folder>/evidence
 ```
 
-`crawl.mjs` checks robots.txt first: 4xx = no restrictions; 5xx, timeout or network error exits 2 and **does not crawl**. `soft404.mjs` probes 2 missing URLs per path pattern and records **likely soft 404** reasons (`returns-200`, `redirects-to-homepage`, `redirects-to-other-page`) with first status and final URL. `analyze.mjs` writes `candidates-07.json`; every candidate must become a finding or be listed in a Candidate decisions table with a reason (rejected / severity changed) — never silently drop one.
+`crawl.mjs` checks robots.txt first: 4xx = no restrictions; 5xx, timeout or network error exits 2 and **does not crawl**. `soft404.mjs` probes 2 missing URLs per path pattern and records **likely soft 404** reasons (`returns-200`, `redirects-to-homepage`, `redirects-to-other-page`) with first status and final URL; sibling patterns with the same first status and destination kind become one finding. `analyze.mjs` writes `candidates-07.json`; every candidate becomes a finding or a Candidate decisions table row with a reason (rejected/severity changed).
 
 **Manual fallback (Node missing):** request sampled URLs with your HTTP client; record status, redirects, headers, robots.txt and sitemap; probe two missing URLs per pattern; inspect `X-Robots-Tag`, meta robots and canonical in raw HTML. Record skipped scripts under **Tests not performed**.
 

@@ -20,7 +20,7 @@ node scripts/crawl.mjs <url> --out <report folder>/evidence --max-pages 300
 node scripts/analyze.mjs <report folder>/evidence --audit 12 --out <report folder>/evidence
 ```
 
-Reuse `evidence/crawl.json` if audit 07 or 08 already produced it (same run date). `analyze.mjs` writes `candidates-12.json`; every candidate must become a finding or be listed in a Candidate decisions table with a reason (rejected / severity changed). Never silently drop one.
+Reuse `evidence/crawl.json` if audit 07 or 08 already produced it (same run date). `crawl.mjs --urls` seed-only crawls do not follow links, so link targets, click depth and orphans are **not tested**; run a normal link-following crawl (for example `--max-pages 150`) for audit 12, and orphans stay **possible** when the page limit is reached. `analyze.mjs` writes `candidates-12.json`; every candidate must become a finding or be listed in a Candidate decisions table with a reason (rejected / severity changed). Never silently drop one.
 
 **Manual fallback without Node:** crawl internal links with the owner's HTTP tool, compare sitemap URLs against reachable pages, compute depth from the homepage, check redirects and status codes manually. State the sample size and record skipped scripts under **Tests not performed**.
 

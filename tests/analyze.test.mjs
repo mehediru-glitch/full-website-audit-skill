@@ -401,6 +401,89 @@ test('R08 duplicate rules group by shared normalized text across templates and e
   assert.equal(data.rules.find((r) => r.ruleId === 'R08-TITLE-MISSING').status, 'pass');
 });
 
+test('R07-SOFT404 groups sibling templates with the same first status and destination kind; different behaviour stays separate', async () => {
+  const patternFinding = (pattern, o = {}) => ({
+    label: 'likely soft 404',
+    urlPattern: pattern,
+    probes: [
+      {
+        url: `https://example.com${pattern.replace(':slug', o.slug || 'missing-a')}`,
+        status: o.status ?? 200,
+        firstStatus: o.firstStatus ?? 200,
+        reason: o.reason || 'returns-200',
+        finalUrl: o.finalUrl || `https://example.com${pattern.replace(':slug', o.slug || 'missing-a')}`,
+      },
+      {
+        url: `https://example.com${pattern.replace(':slug', o.slug || 'missing-b')}`,
+        status: o.status ?? 200,
+        firstStatus: o.firstStatus ?? 200,
+        reason: o.reason || 'returns-200',
+        finalUrl: o.finalUrl || `https://example.com${pattern.replace(':slug', o.slug || 'missing-b')}`,
+      },
+    ],
+  });
+  const soft404 = {
+    findings: [
+      patternFinding('/library/agent/:slug', { firstStatus: 301, reason: 'redirects-to-other-page', finalUrl: 'https://example.com/library/?type=agent' }),
+      patternFinding('/library/skill/:slug', { firstStatus: 301, reason: 'redirects-to-other-page', finalUrl: 'https://example.com/library/?type=skill' }),
+      patternFinding('/library/mcp/:slug', { firstStatus: 301, reason: 'redirects-to-other-page', finalUrl: 'https://example.com/library/?type=mcp' }),
+      patternFinding('/docs/:slug', { firstStatus: 302, reason: 'redirects-to-other-page', finalUrl: 'https://example.com/docs/?type=x' }),
+      patternFinding('/other/:slug', { firstStatus: 301, reason: 'redirects-to-other-page', finalUrl: 'https://example.com/concepts/' }),
+      patternFinding('/blog/:slug', { firstStatus: 200, reason: 'returns-200' }),
+    ],
+    patterns: [],
+  };
+  soft404.patterns = soft404.findings.map((f) => ({ pattern: f.urlPattern, probes: f.probes }));
+  const dir = writeEvidence({ 'soft404.json': soft404 });
+  const out = makeTempDir();
+  const run = await runNode([scriptPath('analyze.mjs'), dir, '--audit', '07', '--out', out]);
+  assert.equal(run.code, 1, run.stderr);
+  const data = readJson(join(out, 'candidates-07.json'));
+  const library = data.candidates.find((c) => c.fingerprint === 'R07-SOFT404::group:redirects-to-other-page:301:/library/');
+  assert.ok(library, 'three sibling /library/<type>/:slug patterns become one candidate: ' + JSON.stringify(data.candidates.map((c) => c.fingerprint)));
+  assert.deepEqual(library.patterns, ['/library/agent/:slug', '/library/mcp/:slug', '/library/skill/:slug']);
+  assert.equal(library.failingUrls.length, 6);
+  assert.equal(library.defaultSeverity, 'P2');
+  assert.match(library.note, /likely soft 404/i);
+  assert.ok(data.candidates.find((c) => c.fingerprint === 'R07-SOFT404::group:redirects-to-other-page:302:/docs/'), 'different first status stays separate');
+  assert.ok(data.candidates.find((c) => c.fingerprint === 'R07-SOFT404::group:redirects-to-other-page:301:/concepts/'), 'different destination kind stays separate');
+  assert.ok(data.candidates.find((c) => c.fingerprint === 'R07-SOFT404::group:returns-200:200:returns-200'), 'returns-200 grouped separately');
+  assert.equal(data.candidates.length, 4);
+});
+
+test('seed-only crawl (--urls) marks link-following rules not tested and never creates orphan or broken-link candidates', async () => {
+  const crawl = {
+    settings: { seedOnly: true, seededUrls: 4, maxPages: 300 },
+    pages: [
+      htmlPage('https://example.com/', { internalLinks: ['https://example.com/missing/1', 'https://example.com/old/'] }),
+      htmlPage('https://example.com/old/', {
+        redirectChain: [{ url: 'https://example.com/old/', status: 301, location: 'https://example.com/new/' }],
+      }),
+      htmlPage('https://example.com/missing/1', { status: 404, html: null }),
+    ],
+    robots: { url: 'https://example.com/robots.txt', blockedOwnSiteUrls: ['https://example.com/blocked/'] },
+    sitemaps: { fetched: [{ url: 'https://example.com/sitemap.xml', type: 'urlset' }], urls: ['https://example.com/orphan/1'], errors: [] },
+    orphanComparison: { mode: 'possible', urls: ['https://example.com/orphan/1'] },
+  };
+  const dir = writeEvidence({ 'crawl.json': crawl });
+  const out = makeTempDir();
+  const run12 = await runNode([scriptPath('analyze.mjs'), dir, '--audit', '12', '--out', out]);
+  assert.equal(run12.code, 0, run12.stderr);
+  const data12 = readJson(join(out, 'candidates-12.json'));
+  assert.equal(data12.candidates.length, 0, 'seeded crawl must not produce orphan/broken-link candidates');
+  for (const ruleId of ['R12-ORPHAN-SITEMAP', 'R12-BROKEN-INTERNAL', 'R12-INTERNAL-REDIRECT']) {
+    const rule = data12.rules.find((r) => r.ruleId === ruleId);
+    assert.equal(rule.status, 'not tested', ruleId);
+    assert.match(rule.reason, /seed-only crawl/i, ruleId);
+  }
+  const run07 = await runNode([scriptPath('analyze.mjs'), dir, '--audit', '07', '--out', out]);
+  const data07 = readJson(join(out, 'candidates-07.json'));
+  const robotsRule = data07.rules.find((r) => r.ruleId === 'R07-ROBOTS-BLOCKS-SELF');
+  assert.equal(robotsRule.status, 'not tested', 'robots blocks on internal links require link-following crawl');
+  assert.match(robotsRule.reason, /seed-only crawl/i);
+  assert.equal(data07.rules.find((r) => r.ruleId === 'R07-STATUS-4XX').status, 'fail', 'direct page status rules still work on seeded pages');
+});
+
 test('analyze decisions: reject / change-severity require a reason and never silently drop candidates', async () => {
   const ev = richEvidence();
   const dir = writeEvidence({ 'crawl.json': ev.crawl, 'soft404.json': ev.soft404, 'browser.json': ev.browser });

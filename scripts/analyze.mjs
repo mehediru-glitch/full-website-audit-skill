@@ -125,6 +125,26 @@ function isDuplicateEligiblePage(p) {
   return true;
 }
 
+function isSeedOnlyCrawl(crawl) {
+  return !!(crawl && crawl.settings && crawl.settings.seedOnly === true);
+}
+
+function seedOnlyReason(what) {
+  return `seed-only crawl (--urls) does not follow links; ${what} require a link-following crawl`;
+}
+
+function soft404DestinationKind(finalUrl, reason) {
+  if (reason === 'returns-200') return 'returns-200';
+  if (reason === 'redirects-to-homepage') return 'homepage';
+  if (!finalUrl) return 'unknown-destination';
+  try {
+    const pathname = new URL(finalUrl).pathname || '/';
+    return patternForPathname(pathname) || pathname;
+  } catch {
+    return 'unknown-destination';
+  }
+}
+
 function failOrPass(rule, checkedUrls, failingUrls, evidenceFile, evidenceField, extra) {
   if (checkedUrls.length === 0) {
     return { status: 'not applicable', reason: 'no relevant pages/URLs in evidence', checkedUrls: [] };
@@ -170,29 +190,60 @@ function evaluateRule(rule, loadEvidence) {
         data.patterns.flatMap((p) => (p.probes || []).filter((pr) => pr.status !== null && pr.status !== undefined).map((pr) => pr.url))
       );
       if (data.findings.length === 0) return { status: 'pass', checkedUrls };
-      const candidates = data.findings.map((f) => {
-        const failingUrls = uniqueSorted(
-          (f.probes || []).map((p) => p.url).filter(Boolean).length
-            ? (f.probes || []).map((p) => p.url)
-            : []
+      const findingsWithBehavior = data.findings.map((f) => {
+        const probes = f.probes || [];
+        const reasons = uniqueSorted(probes.map((p) => p.reason).filter(Boolean));
+        const reason = reasons.length ? reasons.join('+') : f.reason || 'unknown';
+        const firstStatuses = uniqueSorted(
+          probes.filter((p) => p.firstStatus !== null && p.firstStatus !== undefined).map((p) => String(p.firstStatus))
         );
-        const pattern = f.urlPattern || 'unknown-pattern';
-        return {
-          ruleId: rule.id,
-          fingerprint: f.fingerprint || `${rule.id}::${pattern}`,
-          title: rule.title,
-          defaultSeverity: rule.defaultSeverity,
-          severity: rule.defaultSeverity,
-          confidence: 'Confirmed',
-          checkedUrls,
-          failingUrls,
-          urlPattern: pattern,
-          reasons: uniqueSorted((f.probes || []).map((p) => p.reason)),
-          note: f.label || 'likely soft 404',
-          evidenceFile: 'soft404.json',
-          evidenceField: `findings[urlPattern=${pattern}]`,
-        };
+        const firstStatusKey = firstStatuses.length ? firstStatuses.join('+') : 'none';
+        const firstStatus = firstStatuses.length === 1 ? Number(firstStatuses[0]) : firstStatuses[0] || null;
+        const destinationKinds = uniqueSorted(
+          probes.map((p) => soft404DestinationKind(p.finalUrl || f.finalUrl, p.reason || reason)).filter(Boolean)
+        );
+        const destinationKind = destinationKinds.length ? destinationKinds.join('+') : 'unknown-destination';
+        return { f, probes, reason, firstStatusKey, firstStatus, destinationKind };
       });
+      const groups = new Map();
+      for (const item of findingsWithBehavior) {
+        const key = `${item.reason}:${item.firstStatusKey}:${item.destinationKind}`;
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(item);
+      }
+      const candidates = [...groups.entries()]
+        .sort((a, b) => a[0].localeCompare(b[0]))
+        .map(([groupKey, items]) => {
+          const patterns = uniqueSorted(items.map((item) => item.f.urlPattern || 'unknown-pattern'));
+          const failingUrls = uniqueSorted(
+            items.flatMap((item) => item.probes.map((p) => p.url).filter(Boolean))
+          );
+          const single = items.length === 1 ? items[0] : null;
+          const patternList = patterns.join(', ');
+          const fingerprint =
+            data.findings.length === 1 && single
+              ? single.f.fingerprint || `${rule.id}::${single.f.urlPattern || 'unknown-pattern'}`
+              : `${rule.id}::group:${groupKey}`;
+          const note = items.find((item) => item.f.label)?.f.label || 'likely soft 404';
+          return {
+            ruleId: rule.id,
+            fingerprint,
+            title: rule.title,
+            defaultSeverity: rule.defaultSeverity,
+            severity: rule.defaultSeverity,
+            confidence: 'Confirmed',
+            checkedUrls,
+            failingUrls,
+            patterns,
+            urlPattern: patternList,
+            reasons: uniqueSorted(items.flatMap((item) => item.probes.map((p) => p.reason))),
+            firstStatus: items[0].firstStatus,
+            destinationKind: items[0].destinationKind,
+            note,
+            evidenceFile: 'soft404.json',
+            evidenceField: patterns.length === 1 ? `findings[urlPattern=${patterns[0]}]` : `findings[urlPattern in (${patternList})]`,
+          };
+        });
       return { status: 'fail', checkedUrls, failingUrls: uniqueSorted(candidates.flatMap((c) => c.failingUrls)), candidates };
     }
     case 'R07-REDIRECT-CHAIN':
@@ -229,6 +280,9 @@ function evaluateRule(rule, loadEvidence) {
       const crawl = evidence['crawl.json'];
       if (!crawl.robots || !Array.isArray(crawl.robots.blockedOwnSiteUrls)) {
         return { status: 'not tested', reason: 'crawl.json has no robots.blockedOwnSiteUrls[] array' };
+      }
+      if (isSeedOnlyCrawl(crawl)) {
+        return { status: 'not tested', reason: seedOnlyReason('robots.txt blocks on public pages') };
       }
       const blocked = crawl.robots.blockedOwnSiteUrls;
       const checkedUrls = crawl.robots.url ? [crawl.robots.url] : [];
@@ -357,6 +411,9 @@ function evaluateRule(rule, loadEvidence) {
     case 'R12-INTERNAL-REDIRECT': {
       const crawl = evidence['crawl.json'];
       if (!Array.isArray(crawl.pages)) return { status: 'not tested', reason: 'crawl.json has no pages[] array' };
+      if (isSeedOnlyCrawl(crawl)) {
+        return { status: 'not tested', reason: seedOnlyReason('internal link targets') };
+      }
       const byUrl = new Map(crawl.pages.map((p) => [p.url, p]));
       const targets = new Set();
       for (const p of htmlPages(crawl)) {
@@ -383,6 +440,9 @@ function evaluateRule(rule, loadEvidence) {
       const crawl = evidence['crawl.json'];
       if (!crawl.orphanComparison || !Array.isArray(crawl.orphanComparison.urls)) {
         return { status: 'not tested', reason: 'crawl.json has no orphanComparison.urls[] array' };
+      }
+      if (isSeedOnlyCrawl(crawl)) {
+        return { status: 'not tested', reason: seedOnlyReason('orphan pages and click depth') };
       }
       const mode = crawl.orphanComparison.mode || 'definite';
       const checkedUrls = uniqueSorted((crawl.sitemaps && crawl.sitemaps.urls) || []);
