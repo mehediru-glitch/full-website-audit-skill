@@ -5,7 +5,7 @@
 
 ## Applies when / Not applicable when
 
-Applies when sampled pages return HTML with titles, descriptions, headings, canonicals or social metadata. Not applicable for JSON APIs, feeds, binary downloads without HTML pages, or unauthorized targets; mark **Not applicable** with the reason.
+Applies when sampled pages return HTML with titles, descriptions, headings, canonicals or social metadata. Not applicable for JSON APIs, feeds, binary downloads without HTML pages, or unauthorized targets; mark **Not applicable** and say why.
 
 ## Inputs needed
 
@@ -32,19 +32,19 @@ node scripts/analyze.mjs <report folder>/evidence --audit 08 --out <report folde
 | R08-TITLE-MISSING | HTML page has a title | `crawl.json` pages[].html.title | null or blank | P2 | Scripted |
 | R08-TITLE-DUPLICATE | Titles differ per page | Normalize non-empty `pages[].html.title`; one finding per duplicated text across templates, all URLs listed; exclude non-200, noindex, redirecting, non-self-canonical pages | ≥2 eligible pages share one title | P3 | Scripted |
 | R08-DESCRIPTION-MISSING | Meta description present | `crawl.json` pages[].html.description | null or blank | P3 | Scripted |
-| R08-DESCRIPTION-DUPLICATE | Descriptions differ per page | Same eligibility and grouping as titles | ≥2 eligible pages share one description | P3 | Scripted |
+| R08-DESCRIPTION-DUPLICATE | Descriptions differ per page | Same eligibility/grouping as titles | ≥2 eligible pages share one description | P3 | Scripted |
 | R08-CANONICAL-CROSS-HOST | Canonical points at this site | Resolve `pages[].html.canonical`; compare host ignoring `www` | canonical host differs from page host | P2 | Scripted |
 | R08-RENDERED-DIFF | Raw and rendered metadata agree | `browser.json` pages[].contentDifferences (title, canonical, robots, h1, main content, internal links mostly after rendering); one entry per page, not per viewport; small link-count changes are information only | non-empty blocking difference | P3 | Scripted |
 | R08-MANUAL-CANONICAL-CONFLICT | One clear canonical signal | Inspect head + headers + source for multiple canonicals or conflicts with redirects/hreflang/noindex | conflicting signals | P3 | Manual |
 | R08-MANUAL-HEADINGS | Headings help navigation | Open rendered page with screenshot + named principle; check main title clarity | headings missing/confusing | P3 | Judgment |
 | R08-MANUAL-MULTILINGUAL | Bangla/RTL and mixed-language rendering | Render real Bangla and one right-to-left (Arabic) page; check `lang`, glyph coverage, line breaking, direction (`dir="auto"` for mixed) | missing `lang`, tofu glyphs, clipped/overlapping or wrong-direction text | P3 | Judgment |
-| R08-MANUAL-SOCIAL-META | Open Graph metadata on shareable pages | Check `pages[].html.openGraph` against ogp.me basics (og:title, og:type, og:image, og:url) | required tags missing/wrong on shareable pages | P3 | Manual |
+| R08-SOCIAL-META | Open Graph tags present | `crawl.json` pages[].html.openGraph; list checked pages missing og:title, og:description or og:image and missing tags per URL | any checked page missing one of the three tags | P3 | Scripted |
 
-There is **no fixed character-limit rule** for titles or descriptions: Google publishes no limit and truncates visually. Flag only missing, duplicated or misleading text — not "too long".
+No fixed character-limit rule exists for titles/descriptions: Google publishes no limit and truncates visually. Flag missing, duplicated or misleading text - not "too long".
 
 ## False positives
 
-Missing titles/descriptions are not always ranking failures (Google may generate them). Duplicate titles/descriptions can be intentional on paginated/filtered views; a sample may miss the canonical page. Cross-host canonicals may be deliberate (CDN/alternate domain). JS may intentionally update titles or links; confirm the result is crawlable; small link-count changes are information only. Open Graph is not a Google Search ranking factor. No fixed heading order/count requirement. Multilingual judgments need real screenshots.
+Missing titles/descriptions are not always ranking failures (Google may generate them). Duplicate titles/descriptions can be intentional on paginated/filtered views; a sample may miss the canonical page. Cross-host canonicals may be deliberate (CDN/alternate domain). JS may intentionally update titles or links; confirm the result is crawlable; small link-count changes are information only. Open Graph is not a Google ranking factor. No fixed heading order/count requirement. Multilingual judgments need real screenshots.
 
 ## Owned by another audit
 

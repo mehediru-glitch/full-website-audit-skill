@@ -295,8 +295,8 @@ test('analyze audits 08, 12, 13 apply ownership, rendered diff, duplicate rules 
     'R08-MANUAL-CANONICAL-CONFLICT',
     'R08-MANUAL-HEADINGS',
     'R08-MANUAL-MULTILINGUAL',
-    'R08-MANUAL-SOCIAL-META',
     'R08-RENDERED-DIFF',
+    'R08-SOCIAL-META',
     'R08-TITLE-DUPLICATE',
     'R08-TITLE-MISSING',
   ]);

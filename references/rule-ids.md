@@ -34,8 +34,8 @@ Manual or judgment rules use `R<NN>-MANUAL-<SHORT-NAME>` (the `NN` matches the a
 | `R08-MANUAL-CANONICAL-CONFLICT` | 08 | manual | Conflicting canonical signals | P3 | `manual` |
 | `R08-MANUAL-HEADINGS` | 08 | manual | Heading structure helps users navigate the page | P3 | `manual` |
 | `R08-MANUAL-MULTILINGUAL` | 08 | manual | Non-Latin scripts and multilingual pages render correctly | P3 | `manual` |
-| `R08-MANUAL-SOCIAL-META` | 08 | manual | Open Graph / social metadata missing or wrong on shareable pages | P3 | `manual` |
 | `R08-RENDERED-DIFF` | 08 | scripted | Rendered title, canonical, robots directive, main heading or main content is missing/different from raw HTML, or internal links appear mostly after rendering | P3 | `browser.json` |
+| `R08-SOCIAL-META` | 08 | scripted | Checked pages lack og:title, og:description or og:image | P3 | `crawl.json` |
 | `R08-TITLE-DUPLICATE` | 08 | scripted | Multiple pages share the same non-empty title | P3 | `crawl.json` |
 | `R08-TITLE-MISSING` | 08 | scripted | HTML page has no <title> or an empty title | P2 | `crawl.json` |
 | `R12-BROKEN-INTERNAL` | 12 | scripted | Internal link points to a URL that returns 4xx/5xx or errors | P2 | `crawl.json` |

@@ -96,6 +96,11 @@ Every finding contains all of these fields — each rule is defined here once. C
 | Recommended fix | Exact, actionable change |
 | Verification method | How to confirm the fix after it ships |
 
+## Manual rules and hand checks
+
+- A manual rule result of **pass** requires the list of checked URLs and evidence for each URL. One failing URL makes the result **fail**. If the checked URLs or per-URL evidence are missing, the result is **not tested**.
+- Hand checks must include both scripted and manual **pass** results, not only findings. Each hand check uses a separate method (separate request or independent inspection), names the exact URL/rule pair, records the evidence, and counts correct / checked raw numbers.
+
 ## Severity levels
 
 Judge **reach** (how many users or pages), **damage** (what breaks — core function, data, money, accessibility, visibility), and **workaround** (none, costly, partial, trivial). Assign the highest level the factors support.

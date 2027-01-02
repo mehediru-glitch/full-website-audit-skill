@@ -395,6 +395,30 @@ function evaluateRule(rule, loadEvidence) {
       }
       return failOrPass(rule, checkedUrls, failingUrls, 'crawl.json', 'pages[].html.canonical');
     }
+    case 'R08-SOCIAL-META': {
+      const crawl = evidence['crawl.json'];
+      if (!Array.isArray(crawl.pages)) return { status: 'not tested', reason: 'crawl.json has no pages[] array' };
+      const pages = htmlPages(crawl);
+      if (pages.length === 0) return { status: 'not applicable', reason: 'no HTML pages in crawl.json' };
+      const required = ['og:title', 'og:description', 'og:image'];
+      const missingByUrl = {};
+      const checkedUrls = pages.map((p) => p.url);
+      for (const p of pages) {
+        const og = p.html.openGraph && typeof p.html.openGraph === 'object' ? p.html.openGraph : {};
+        const missing = required.filter((key) => !String(og[key] ?? '').trim());
+        if (missing.length) missingByUrl[p.url] = missing;
+      }
+      const failingUrls = Object.keys(missingByUrl).sort();
+      const result = failOrPass(rule, checkedUrls, failingUrls, 'crawl.json', 'pages[].html.openGraph');
+      if (result.status === 'fail') {
+        for (const candidate of result.candidates) {
+          candidate.missingTagsByUrl = Object.fromEntries(
+            candidate.failingUrls.filter((url) => missingByUrl[url]).map((url) => [url, missingByUrl[url]])
+          );
+        }
+      }
+      return result;
+    }
     case 'R08-RENDERED-DIFF': {
       const browser = evidence['browser.json'];
       if (!browser || !Array.isArray(browser.pages)) {

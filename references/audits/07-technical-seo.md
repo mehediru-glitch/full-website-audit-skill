@@ -5,7 +5,7 @@
 
 ## Applies when / Not applicable when
 
-Applies when the target has at least one authorized public or staging HTTP(S) URL and a crawlable HTML/HTTP surface. Not applicable when there is no HTTP endpoint (offline docs, mobile-only package, internal system you may not test), or the owner has not authorized crawling. Mark it **Not applicable** and state why instead of inventing checks.
+Applies with at least one authorized public/staging HTTP(S) URL and a crawlable HTML/HTTP surface. Not applicable without an HTTP endpoint (offline docs, mobile-only package, unauthorized internal system) or owner authorization. Mark **Not applicable** and state why.
 
 ## Inputs needed
 
@@ -24,7 +24,7 @@ node scripts/soft404.mjs <url> --out <report folder>/evidence --max-pages 300
 node scripts/analyze.mjs <report folder>/evidence --audit 07 --out <report folder>/evidence
 ```
 
-`crawl.mjs` checks robots.txt first: 4xx = no restrictions; 5xx, timeout or network error exits 2 and **does not crawl**. `soft404.mjs` probes 2 missing URLs per path pattern and records **likely soft 404** reasons (`returns-200`, `redirects-to-homepage`, `redirects-to-other-page`) with first status and final URL; sibling patterns with the same first status and destination kind become one finding. `analyze.mjs` writes `candidates-07.json`; every candidate becomes a finding or a Candidate decisions table row with a reason (rejected/severity changed).
+`crawl.mjs` checks robots.txt first: 4xx = no restrictions; 5xx, timeout or network error exits 2 and **does not crawl**. `soft404.mjs` probes 2 missing URLs per path pattern and records **likely soft 404** reasons (`returns-200`, `redirects-to-homepage`, `redirects-to-other-page`) with first status and final URL; sibling patterns with the same first status and destination kind become one finding. `analyze.mjs` writes `candidates-07.json`; every candidate becomes a finding or a Candidate decisions row with a reason (rejected/severity changed).
 
 **Manual fallback (Node missing):** request sampled URLs with your HTTP client; record status, redirects, headers, robots.txt and sitemap; probe two missing URLs per pattern; inspect `X-Robots-Tag`, meta robots and canonical in raw HTML. Record skipped scripts under **Tests not performed**.
 
@@ -40,7 +40,7 @@ node scripts/analyze.mjs <report folder>/evidence --audit 07 --out <report folde
 | R07-STATUS-5XX | Crawled URL returns 5xx or request fails | `crawl.json` pages[].status / error | ≥500 or error set | P1 | Scripted |
 | R07-ROBOTS-BLOCKS-SELF | robots.txt blocks pages on the owner's site | `crawl.json` robots.blockedOwnSiteUrls | non-empty | P2 | Scripted |
 | R07-SITEMAP-ERROR | Sitemap fetch/parse error | `crawl.json` sitemaps.errors | non-empty | P2 | Scripted |
-| R07-MANUAL-HREFLANG | Hreflang absolute, self-referencing, reciprocal | Compare `pages[].html.hreflang` across alternate pages or source | any annotation broken | P2 | Manual |
+| R07-MANUAL-HREFLANG | Language versions have indexable URLs and valid hreflang | Compare `pages[].html.hreflang` and raw HTML/scripts; list checked URLs and evidence per URL | broken annotation, or languages only behind a shared-URL client-side switcher with no indexable URL | P2 | Manual |
 
 Also inspect raw HTML for canonical/robots/hreflang conflicts and rendered-content coverage (see audit 08 `R08-RENDERED-DIFF`).
 

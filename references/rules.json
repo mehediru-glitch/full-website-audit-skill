@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "notes": "Single source of truth for rule IDs. references/rule-ids.md is generated from this file by scripts/generate-rule-ids.mjs. Audit 04 owns alt text; audit 12 owns broken links and orphan pages; audit 15 owns render-blocking; audit 14 owns layout shift (see references/master-rules.md Root-cause ownership). Manual/judgment rules use R<NN>-MANUAL-<SHORT-NAME>. No fixed title/description character limit rule exists because Google publishes no such limit.",
+  "notes": "Single source of truth for rule IDs. references/rule-ids.md is generated from this file by scripts/generate-rule-ids.mjs. Audit 04 owns alt text; audit 12 owns broken links and orphan pages; audit 15 owns render-blocking; audit 14 owns layout shift (see references/master-rules.md Root-cause ownership). Manual/judgment rules use R<NN>-MANUAL-<SHORT-NAME>; a manual pass requires the list of checked URLs and evidence for each, one failing URL means fail, and missing evidence is not tested. No fixed title/description character limit rule exists because Google publishes no such limit.",
   "ownerTable": {
     "altText": "04",
     "brokenLinksAndOrphans": "12",
@@ -110,9 +110,9 @@
       "type": "manual",
       "title": "Hreflang annotations are absolute, self-referencing and reciprocal",
       "evidenceNeeded": ["manual"],
-      "failCondition": "Manual: hreflang links use relative URLs, omit a self-reference, or lack reciprocal return tags; language-region codes invalid",
+      "failCondition": "Manual: hreflang links use relative URLs, omit a self-reference, or lack reciprocal return tags; language-region codes invalid; or the site offers languages only through a shared URL (JavaScript/cookie/localStorage switcher) with no indexable URL of their own",
       "defaultSeverity": "P2",
-      "falsePositives": "Single-language sites do not need hreflang; Google ignores non-reciprocal annotations; use crawl.json pages[].html.hreflang as input.",
+      "falsePositives": "Single-language sites do not need hreflang; Google ignores non-reciprocal annotations; hreflang is not the problem when all languages share one URL with a client-side switcher — report the missing indexable language URLs instead. Use crawl.json pages[].html.hreflang and raw HTML/scripts as input.",
       "sourceUrl": "https://developers.google.com/search/docs/specialty/international/localized-versions",
       "dateChecked": "2027-01-01"
     },
@@ -225,14 +225,14 @@
       "dateChecked": "2027-01-01"
     },
     {
-      "id": "R08-MANUAL-SOCIAL-META",
+      "id": "R08-SOCIAL-META",
       "audit": "08",
-      "type": "manual",
-      "title": "Open Graph / social metadata missing or wrong on shareable pages",
-      "evidenceNeeded": ["manual"],
-      "failCondition": "Manual: og:title, og:type, og:image or og:url missing or pointing to incorrect content on pages meant to be shared",
+      "type": "scripted",
+      "title": "Checked pages lack og:title, og:description or og:image",
+      "evidenceNeeded": ["crawl.json"],
+      "failCondition": "one or more crawled HTML pages have a missing or whitespace-only og:title, og:description or og:image in pages[].html.openGraph; the candidate lists every checked failing URL and the missing tags per URL",
       "defaultSeverity": "P3",
-      "falsePositives": "Social previews are not a Google Search ranking factor; platforms may generate their own preview. Check only on pages intended for sharing; use crawl.json pages[].html.openGraph as input.",
+      "falsePositives": "Social previews are not a Google Search ranking factor; platforms may generate their own preview from page content. Pages not meant for sharing can be tracked in the candidate decisions table with a reason; there is no fixed OG title/description length limit.",
       "sourceUrl": "https://ogp.me/",
       "dateChecked": "2027-01-01"
     },
