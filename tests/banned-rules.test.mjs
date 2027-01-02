@@ -12,6 +12,9 @@ const PAGE_HTML = `<!doctype html><html lang="en"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${LONG_TITLE}</title>
 <meta name="description" content="${LONG_DESCRIPTION}">
+<meta property="og:title" content="Banned-rule test page">
+<meta property="og:description" content="Dummy description for banned-rule fixture.">
+<meta property="og:image" content="https://example.com/og.png">
 <link rel="canonical" href="/banned">
 </head><body><main>
 <h1>First heading</h1><h1>Second heading</h1><h1>Third heading</h1>
