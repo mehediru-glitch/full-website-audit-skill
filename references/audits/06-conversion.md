@@ -1,12 +1,12 @@
 # Audit 06 — Conversion Rate Optimization
 
 **Role:** Conversion rate optimization specialist
-**Report file:** `audit-reports/06-conversion.md`
+**Report file:** `06-conversion.md` in the report folder (default `audit-reports/`)
 **Read first:** `references/master-rules.md`, `references/finding-template.md`
 
 ## Scope
 
-The entire public website, with emphasis on high-intent pages and conversion paths. Use analytics/Search Console data when authorized; otherwise state that quantification is unavailable.
+Sampled public pages (per the **Sampling** rule in `references/master-rules.md`), with emphasis on high-intent pages and conversion paths. Use analytics/Search Console data when authorized; otherwise state that quantification is unavailable.
 
 ## Inspect
 

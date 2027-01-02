@@ -1,12 +1,12 @@
 # Audit 09 — Content Quality and E-E-A-T
 
 **Role:** Senior content quality evaluator
-**Report file:** `audit-reports/09-content.md`
+**Report file:** `09-content.md` in the report folder (default `audit-reports/`)
 **Read first:** `references/master-rules.md`, `references/finding-template.md`
 
 ## Scope
 
-All public website content — pages, service descriptions, articles, about/contact pages, legal pages.
+Public website content on sampled pages (per the **Sampling** rule in `references/master-rules.md`) — pages, service descriptions, articles, about/contact pages, legal pages.
 
 ## Inspect
 

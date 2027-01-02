@@ -1,12 +1,12 @@
 # Audit 02 — Branding and Visual Consistency
 
 **Role:** Senior brand identity designer
-**Report file:** `audit-reports/02-branding.md`
+**Report file:** `02-branding.md` in the report folder (default `audit-reports/`)
 **Read first:** `references/master-rules.md`, `references/finding-template.md`
 
 ## Scope
 
-The complete site, across all public pages and shared header/footer templates.
+Public pages sampled per the **Sampling** rule in `references/master-rules.md`, and shared header/footer templates.
 
 ## Inspect
 

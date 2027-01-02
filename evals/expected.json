@@ -1,0 +1,60 @@
+{
+  "schema": "fwa-evals-expected/1",
+  "notes": "Planted defects in evals/fixtures/broken-site. Only evals/run.mjs reads this file; audit scripts never do. URLs are path-only and are resolved against the local fixture server.",
+  "defects": [
+    { "audit": "03", "ruleId": "R03-OVERFLOW", "url": "/docs", "description": "Wide non-table box causes horizontal page overflow at mobile widths" },
+    { "audit": "03", "ruleId": "R03-VIEWPORT-MISSING", "url": "/about", "description": "Page has no viewport meta tag" },
+    { "audit": "03", "ruleId": "R03-ZOOM-BLOCKED", "url": "/docs", "description": "Viewport meta blocks zoom with maximum-scale=1 and user-scalable=no" },
+    { "audit": "03", "ruleId": "R03-FIXED-OVERLAP", "url": "/gallery", "description": "Fixed cover element overlaps page content" },
+    { "audit": "03", "ruleId": "R03-TEXT-CLIPPED", "url": "/bn", "description": "Bangla text clipped by fixed width, nowrap and overflow hidden" },
+    { "audit": "03", "ruleId": "R03-MOBILE-MENU", "url": "/about", "description": "Mobile menu button does not reveal the hidden navigation" },
+    { "audit": "03", "ruleId": "R03-DIRECTION", "url": "/ar", "description": "Arabic page has no dir=rtl, so text direction is wrong" },
+
+    { "audit": "04", "ruleId": "R04-AXE-WCAG", "url": "/gallery", "description": "Image has no alt attribute (axe image-alt)" },
+    { "audit": "04", "ruleId": "R04-AXE-WCAG", "url": "/contact", "description": "Input has no accessible label (axe label)" },
+    { "audit": "04", "ruleId": "R04-AXE-WCAG", "url": "/products", "description": "Empty link has no accessible name (axe link-name)" },
+    { "audit": "04", "ruleId": "R04-AXE-WCAG", "url": "/docs", "description": "Viewport meta blocks zoom (axe meta-viewport WCAG 1.4.4)" },
+    { "audit": "04", "ruleId": "R04-TARGET-SIZE", "url": "/contact", "description": "Standalone button is 16x16 CSS px (below 24x24)" },
+    { "audit": "04", "ruleId": "R04-FOCUS-VISIBLE", "url": "/docs", "description": "Keyboard focus outline removed with outline:none" },
+    { "audit": "04", "ruleId": "R04-KEYBOARD-TRAP", "url": "/contact", "description": "Tab key is trapped on the first input" },
+    { "audit": "04", "ruleId": "R04-FOCUS-OBSCURED", "url": "/gallery", "description": "Focused link is hidden behind the fixed cover" },
+    { "audit": "04", "ruleId": "R04-REFLOW", "url": "/docs", "description": "Content requires horizontal scrolling at 320 CSS px" },
+    { "audit": "04", "ruleId": "R04-TEXT-SPACING", "url": "/docs", "description": "Text clips when text spacing overrides are applied" },
+    { "audit": "04", "ruleId": "R04-REDUCED-MOTION", "url": "/gallery", "description": "Animation keeps running under prefers-reduced-motion: reduce" },
+    { "audit": "04", "ruleId": "R04-LANG-PAGE", "url": "/ar", "description": "Arabic page declares lang=en instead of Arabic" },
+
+    { "audit": "07", "ruleId": "R07-STATUS-4XX", "url": "/missing-link", "description": "Crawled page returns 404" },
+    { "audit": "07", "ruleId": "R07-STATUS-5XX", "url": "/products/item-b", "description": "Crawled page returns 500" },
+    { "audit": "07", "ruleId": "R07-REDIRECT-CHAIN", "url": "/chain", "description": "Redirect chain has two hops" },
+    { "audit": "07", "ruleId": "R07-REDIRECT-LOOP", "url": "/loop", "description": "Redirect loop points to itself" },
+    { "audit": "07", "ruleId": "R07-REDIRECT-OFFSITE", "url": "/offsite", "description": "Redirect goes to another host" },
+    { "audit": "07", "ruleId": "R07-SOFT404", "url": "/products/:slug", "description": "Missing product URL returns 200 instead of 404" },
+    { "audit": "07", "ruleId": "R07-ROBOTS-BLOCKS-SELF", "url": "/no-schema", "description": "robots.txt disallows a linked public page" },
+    { "audit": "07", "ruleId": "R07-SITEMAP-ERROR", "url": "/sitemap-broken.xml", "description": "Child sitemap returns HTTP 500" },
+
+    { "audit": "08", "ruleId": "R08-TITLE-MISSING", "url": "/products/item-a", "description": "HTML page has an empty title" },
+    { "audit": "08", "ruleId": "R08-TITLE-DUPLICATE", "url": "/about", "description": "Title is duplicated on /about and /contact" },
+    { "audit": "08", "ruleId": "R08-DESCRIPTION-MISSING", "url": "/docs", "description": "Page has no meta description" },
+    { "audit": "08", "ruleId": "R08-DESCRIPTION-DUPLICATE", "url": "/blog/post-1", "description": "Description is duplicated on /blog/post-1 and /blog/post-2" },
+    { "audit": "08", "ruleId": "R08-CANONICAL-CROSS-HOST", "url": "/gallery", "description": "Canonical points to https://other.example/gallery" },
+    { "audit": "08", "ruleId": "R08-RENDERED-DIFF", "url": "/blog/post-1", "description": "JavaScript changes the title and main content after load" },
+    { "audit": "08", "ruleId": "R08-SOCIAL-META", "url": "/about", "description": "Page is missing og:image" },
+
+    { "audit": "12", "ruleId": "R12-BROKEN-INTERNAL", "url": "/missing-link", "description": "Internal link points to a 404" },
+    { "audit": "12", "ruleId": "R12-BROKEN-INTERNAL", "url": "/products/item-b", "description": "Internal link points to a 500" },
+    { "audit": "12", "ruleId": "R12-BROKEN-INTERNAL", "url": "/loop", "description": "Internal link points to a redirect loop" },
+    { "audit": "12", "ruleId": "R12-INTERNAL-REDIRECT", "url": "/old-docs", "description": "Internal link points to a redirecting URL" },
+    { "audit": "12", "ruleId": "R12-INTERNAL-REDIRECT", "url": "/chain", "description": "Internal link points to a redirect chain" },
+    { "audit": "12", "ruleId": "R12-INTERNAL-REDIRECT", "url": "/loop", "description": "Internal link points to a redirect loop" },
+    { "audit": "12", "ruleId": "R12-INTERNAL-REDIRECT", "url": "/offsite", "description": "Internal link points to an off-site redirect" },
+    { "audit": "12", "ruleId": "R12-ORPHAN-SITEMAP", "url": "/orphan", "description": "Sitemap lists an unlinked page" },
+
+    { "audit": "13", "ruleId": "R13-JSONLD-PARSE", "url": "/products", "description": "JSON-LD block on /products is invalid JSON" },
+
+    { "audit": "03", "ruleId": "KNOWN-GAP-01", "url": "/bn", "description": "Bangla font fails to load / missing-glyph fallback is not detected automatically", "knownGap": true },
+    { "audit": "03", "ruleId": "KNOWN-GAP-02", "url": "/ar", "description": "Arabic glyph shaping and line-breaking visual quality is not detected automatically", "knownGap": true },
+    { "audit": "04", "ruleId": "KNOWN-GAP-03", "url": "/docs", "description": "Screen-reader reading order and announcements are not tested automatically", "knownGap": true },
+    { "audit": "04", "ruleId": "KNOWN-GAP-04", "url": "/contact", "description": "Form error-message wording and field association are not tested automatically", "knownGap": true },
+    { "audit": "04", "ruleId": "KNOWN-GAP-05", "url": "/contact", "description": "Dialog focus return, consistent help, redundant entry and accessible authentication are not tested automatically", "knownGap": true }
+  ]
+}

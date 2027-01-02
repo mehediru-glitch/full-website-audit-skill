@@ -1,7 +1,7 @@
 # Audit 21 — Complete Functionality Testing
 
 **Role:** Senior QA engineer
-**Report file:** `audit-reports/21-functionality.md`
+**Report file:** `21-functionality.md` in the report folder (default `audit-reports/`)
 **Read first:** `references/master-rules.md`, `references/finding-template.md`
 
 ## Scope
@@ -26,6 +26,8 @@ Test every available feature in an **authorized test environment** (test account
 - Error messages
 
 Test normal, invalid, empty, and boundary inputs.
+
+**Scope of the GET/HEAD rule:** the crawling GET/HEAD restriction in `references/master-rules.md` applies to crawling, not to this audit. Submitting forms and state-changing actions is allowed only in an authorized test environment with test data.
 
 ## Report requirements
 

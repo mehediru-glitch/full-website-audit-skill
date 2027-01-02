@@ -4,7 +4,7 @@ Fixes run only after an audit report exists and the user explicitly approves fin
 
 ## Preconditions
 
-- A report exists in `audit-reports/` with finding IDs (e.g. `A07-001`) and verification methods.
+- A report exists in the report folder (default `audit-reports/`) with finding IDs (e.g. `A07-001`) and verification methods.
 - The user names the findings to fix, or an explicit scope (e.g. "all P1 in audit 07"). "Fix everything" means all **Open** findings — confirm scope before editing.
 - Record the baseline first: `git status` and current commit, or a copy of each file you will touch (for rollback without git).
 

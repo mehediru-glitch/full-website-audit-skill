@@ -1,12 +1,12 @@
 # Audit 10 — AI Search Optimization (AEO/GEO)
 
 **Role:** AI search visibility specialist
-**Report file:** `audit-reports/10-ai-search.md`
+**Report file:** `10-ai-search.md` in the report folder (default `audit-reports/`)
 **Read first:** `references/master-rules.md`, `references/finding-template.md`
 
 ## Scope
 
-The public website content, structured data, and crawl accessibility as they affect AI-powered search and answer systems (AEO — answer engine optimization, GEO — generative engine optimization).
+Public website content on sampled pages (per the **Sampling** rule in `references/master-rules.md`), structured data, and crawl accessibility as they affect AI-powered search and answer systems (AEO — answer engine optimization, GEO — generative engine optimization).
 
 ## Evaluate
 
@@ -19,7 +19,10 @@ The public website content, structured data, and crawl accessibility as they aff
 - Original information
 - Crawl accessibility (server-rendered content, robots rules for AI crawlers when stated)
 - Consistent business information across pages
-- Relevant structured data (`robots.txt`, `llms.txt`, schema presence)
+- Relevant structured data (schema.org markup tied to visible content)
+- Crawl rules: `robots.txt` rules affecting AI crawlers (informational)
+
+**Note on `llms.txt`:** it is not structured data. Google states `llms.txt` is not needed for Google Search or its AI search features. A missing `llms.txt` is informational only — never grade it above **P3** and never describe it as a ranking problem.
 
 ## Report requirements
 

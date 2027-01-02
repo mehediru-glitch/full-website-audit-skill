@@ -1,0 +1,5 @@
+[
+  { "run": 1, "ok": true, "benchmarkIndex": 940, "metrics": { "lcpMs": 2000, "cls": 0.05, "tbtMs": 100, "fcpMs": 1500, "ttfbMs": 200 } },
+  { "run": 2, "ok": true, "benchmarkIndex": 980, "metrics": { "lcpMs": 3000, "cls": 0.1, "tbtMs": 150, "fcpMs": 2000, "ttfbMs": 250 } },
+  { "run": 3, "ok": true, "benchmarkIndex": 1000, "metrics": { "lcpMs": 2200, "cls": 0.06, "tbtMs": 120, "fcpMs": 1600, "ttfbMs": 220 } }
+]

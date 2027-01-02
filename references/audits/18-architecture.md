@@ -1,12 +1,14 @@
 # Audit 18 — Backend Architecture
 
 **Role:** Senior software architect
-**Report file:** `audit-reports/18-architecture.md`
+**Report file:** `18-architecture.md` in the report folder (default `audit-reports/`)
 **Read first:** `references/master-rules.md`, `references/finding-template.md`
 
 ## Scope
 
 The entire backend architecture of the application.
+
+**Source files (not URLs):** follow `references/master-rules.md` → Source files — run tools on all files, manually review by risk first (entry points, auth, payment, uploads, database access, largest and most-changed files), and report `tools: X of Y files, manual: X of Y files`.
 
 ## Evaluate
 

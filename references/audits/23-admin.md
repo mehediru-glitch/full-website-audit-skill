@@ -1,7 +1,7 @@
 # Audit 23 — Admin Dashboard
 
 **Role:** Senior admin dashboard specialist
-**Report file:** `audit-reports/23-admin.md`
+**Report file:** `23-admin.md` in the report folder (default `audit-reports/`)
 **Read first:** `references/master-rules.md`, `references/finding-template.md`
 
 ## Scope

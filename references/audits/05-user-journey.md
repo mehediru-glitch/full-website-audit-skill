@@ -1,7 +1,7 @@
 # Audit 05 — User Journey
 
 **Role:** Senior product experience analyst
-**Report file:** `audit-reports/05-user-journey.md`
+**Report file:** `05-user-journey.md` in the report folder (default `audit-reports/`)
 **Read first:** `references/master-rules.md`, `references/finding-template.md`
 
 ## Scope

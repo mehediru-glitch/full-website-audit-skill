@@ -1,0 +1,15 @@
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,Arial,sans-serif;line-height:1.5;color:#111;background:#fff}
+a{color:#0645ad}
+.site-header{display:flex;align-items:center;flex-wrap:wrap;gap:12px;padding:12px;background:#eef}
+.logo{font-weight:700}
+.nav-links{display:flex;flex-wrap:wrap;gap:10px}
+.menu-toggle{display:none;min-width:48px;min-height:32px}
+@media (max-width:768px){.menu-toggle{display:inline-block}.nav-links{display:none}.nav-links.open{display:flex}}
+main{padding:12px;max-width:100%}
+table{border-collapse:collapse}
+th,td{border:1px solid #999;padding:6px;white-space:nowrap}
+.table-wrap{overflow-x:auto;max-width:100%}
+:focus-visible{outline:3px solid #005fcc;outline-offset:2px}
+button,input{min-height:32px}
+.btn{min-width:80px}

@@ -6,6 +6,7 @@ Copy this block for every finding. Keep every field — write "None" only when a
 ### A07-001 — <short, specific finding title>
 
 - **Audit category:** 07 — Technical SEO
+- **Rule ID:** R07-SOFT404 (permanent ID from `references/rule-ids.md`; a judgment finding without a scripted rule uses `R<NN>-MANUAL-<SHORT-NAME>`)
 - **Affected page / URL:** https://example.com/path (affected on: all pages | listed URLs)
 - **File path / line:** `path/to/file.php:123`
 - **Severity:** P1 — High
@@ -19,6 +20,10 @@ Copy this block for every finding. Keep every field — write "None" only when a
 ```
 
 **Status values:** `Open` · `Fix approved` · `Fixed – unverified` · `Verified` · `Reopened` · `Blocked` · `Deferred / Won't fix`
+
+**Sampling and confirmation:** `Affected page / URL` lists only URLs that were actually checked, and `Confirmed` applies to that sample. For a template-wide defect write the confirmed sample and label the wider reach as an estimate — e.g. `confirmed on 3 of 3 sampled URLs; template serves about 12,000`. Never list unchecked URLs as affected.
+
+**Evidence:** when a script produced the evidence, include its path in the report folder (e.g. `evidence/crawl.json`).
 
 ## Summary table row (for Executive summary / roadmap)
 
